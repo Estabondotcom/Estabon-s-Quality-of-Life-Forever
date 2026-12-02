@@ -150,8 +150,7 @@ local TINT_NO_MANA  = { 0.5, 0.5, 1 }
 local TINT_OUT_OF_RANGE = { 0.8, 0.1, 0.1 }
 local SWIPE_TEXTURE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 
--- Ping wheel look. Blizzard's divider and slice-light art exists for four slices only, so FlareUI
--- ships its own and cuts the light to any slice width with two rotated half-plane masks.
+-- Two rotated half-plane masks clip the bundled highlight to the selected slice.
 local MEDIA = Q.media .. "Radial\\"
 local PING = {
     BG_ATLAS = "Radial_Wheel_BG",

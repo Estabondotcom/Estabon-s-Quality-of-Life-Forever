@@ -2,7 +2,7 @@
 
 ## FlareUI
 
-Radial engine, radial textures, and container opener adapted from FlareUI 7.1.7.
+Radial engine and container opener adapted from FlareUI 7.1.7. The textures in Media/Radial were generated for Estabon’s Quality of Life.
 
 MIT License
 
