@@ -1,5 +1,5 @@
 local _, Q = ...
-local A = { skipped = {} }
+local A = { retries = {} }
 Q.Register("containers", "Automatic containers", { clam = true, crate = true, lockbox = true, pouch = true, fish = true, other = true }, A)
 local clams = { [7973] = true, [5524] = true, [5523] = true, [15874] = true, [24476] = true }
 
@@ -33,24 +33,68 @@ local function blocked()
     return free == 0
 end
 
+local retryDelays = { 1, 3, 8 }
+
+local function unchanged(info, item, count)
+    return info and info.itemID == item and (info.stackCount or 1) == count
+end
+
 function A:Next()
-    if not Q.Enabled("containers") or self.busy or not C_Container or blocked() then return end
-    local cfg = Q.Config("containers")
+    if not Q.Enabled("containers") or not C_Container then return end
+    local pending = self.pending
+    if pending then
+        local info = C_Container.GetContainerItemInfo(pending.bag, pending.slot)
+        if unchanged(info, pending.item, pending.count) then return end
+        self.retries[pending.key], self.pending = nil, nil
+    end
+    if blocked() then return end
+
+    for key, retry in pairs(self.retries) do
+        if not unchanged(C_Container.GetContainerItemInfo(retry.bag, retry.slot), retry.item, retry.count) then
+            self.retries[key] = nil
+        end
+    end
+    local cfg, now = Q.Config("containers"), GetTime()
+    local nextRetry
     Q.BagItems(function(info, bag, slot)
-        local id = info.itemID
-        local kind = id and info.hasLoot == true and not info.isLocked and not self.skipped[id] and category(id)
+        local key = bag .. ":" .. slot
+        local id, count = info.itemID, info.stackCount or 1
+        local retry = self.retries[key]
+        local kind = id and info.hasLoot == true and not info.isLocked and category(id)
         if not kind or not cfg[kind] then return end
-        self.busy = true
-        local count = info.stackCount or 1
+        if retry and not retry.at then return end
+        if retry and retry.at > now then
+            nextRetry = math.min(nextRetry or retry.at, retry.at)
+            return
+        end
+
+        local attempt = { item = id, count = count, bag = bag, slot = slot, key = key, failures = retry and retry.failures or 0 }
+        self.pending = attempt
         C_Container.UseContainerItem(bag, slot)
         C_Timer.After(.65, function()
-            self.busy = nil
+            if self.pending ~= attempt then return end
+            self.pending = nil
             local after = C_Container.GetContainerItemInfo(bag, slot)
-            if after and after.itemID == id and (after.stackCount or 1) >= count then self.skipped[id] = true end
+            if unchanged(after, id, count) then
+                attempt.failures = attempt.failures + 1
+                local delay = retryDelays[attempt.failures]
+                attempt.at = delay and GetTime() + delay or nil
+                self.retries[key] = attempt
+            else
+                self.retries[key] = nil
+            end
             self:Next()
         end)
         return true
     end)
+    if nextRetry and (not self.retryAt or nextRetry < self.retryAt) then
+        self.retryAt = nextRetry
+        C_Timer.After(nextRetry - now, function()
+            if self.retryAt ~= nextRetry then return end
+            self.retryAt = nil
+            self:Next()
+        end)
+    end
 end
 
 function A:Apply(enabled)
@@ -60,9 +104,11 @@ function A:Apply(enabled)
     end
     self.events:UnregisterAllEvents()
     if enabled then
-        Q.Listen(self.events, "BAG_UPDATE_DELAYED", "LOOT_CLOSED", "PLAYER_REGEN_ENABLED", "MERCHANT_CLOSED",
-            "BANKFRAME_CLOSED", "MAIL_CLOSED", "TRADE_CLOSED", "AUCTION_HOUSE_CLOSED", "UNIT_SPELLCAST_STOP",
+        Q.Listen(self.events, "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "LOOT_CLOSED", "PLAYER_REGEN_ENABLED", "MERCHANT_CLOSED",
+            "BANKFRAME_CLOSED", "MAIL_CLOSED", "TRADE_CLOSED", "AUCTION_HOUSE_CLOSED", "PLAYER_ALIVE", "UNIT_SPELLCAST_STOP",
             "UNIT_SPELLCAST_CHANNEL_STOP", "GET_ITEM_INFO_RECEIVED")
         C_Timer.After(.3, function() self:Next() end)
+    else
+        self.pending, self.retryAt, self.retries = nil, nil, {}
     end
 end

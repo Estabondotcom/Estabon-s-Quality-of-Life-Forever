@@ -972,3 +972,29 @@ lootStyle.width, lootStyle.height, lootStyle.opacity = savedWidth, savedHeight, 
 lootStyle.feedAppearance = originalFeedAppearance
 loot:Apply(true)
 print("Legacy loot styling migrates and both windows keep independent dimensions and opacity.")
+
+local opener = Q.modules.containers
+local delayed, opened = {}, {}
+C_Timer.After = function(delay, callback) delayed[#delayed + 1] = { at = now + delay, callback = callback } end
+C_Container.UseContainerItem = function(bag, slot)
+    assert(bag == 0)
+    opened[#opened + 1] = slot
+end
+bags[1] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+bags[2] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+opener:Apply(true)
+opener:Next()
+assert(#opened == 1 and opened[1] == 1)
+now = now + .65
+delayed[2].callback()
+assert(#opened == 2 and opened[2] == 2)
+bags[2] = nil
+send("BAG_UPDATE_DELAYED")
+assert(not opener.pending and #opened == 2)
+now = now + 1
+delayed[#delayed].callback()
+assert(#opened == 3 and opened[3] == 1)
+bags[1] = nil
+send("BAG_UPDATE_DELAYED")
+assert(not opener.pending and not next(opener.retries))
+print("Container retries are per slot and confirmed opens advance on bag updates.")

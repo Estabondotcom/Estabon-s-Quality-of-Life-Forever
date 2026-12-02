@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.49
+
+- Retry containers that do not open on the first attempt and advance sooner when the bag update confirms an open.
+
 ## 0.3.48
 
 - Split loot feed and session tracker appearance controls within the Loot tab. Existing appearance settings carry over to both.
