@@ -70,6 +70,60 @@ function Q.ReadFishingSkill()
     return base
 end
 
+local function tooltipBonus(data, temporary)
+    local total = 0
+    local lines = type(data) == "table" and data.lines
+    if not lines or (issecretvalue and issecretvalue(lines)) then return total end
+    for _, line in ipairs(lines) do
+        local text = displayName(line.leftText)
+        if text then
+            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
+            local timed = text:match("%(%d+%s*[mh]") or text:match("%(%d+%s*sec")
+            if (temporary == nil or temporary == (timed ~= nil)) and not text:match("^use:") then
+                local amount = text:match("%+(%d+)%s+fishing")
+                    or text:match("fishing[%s%a]*%+(%d+)")
+                    or text:match("increases fishing[%s%a]*by%s+(%d+)")
+                    or text:match("increases your fishing[%s%a]*by%s+(%d+)")
+                total = total + (tonumber(amount) or 0)
+            end
+        end
+    end
+    return total
+end
+
+function Q.ReadFishingBonusSources(lureActive, knownLure)
+    local rod, lure, food, gear = 0, 0, 0, 0
+    local api = C_TooltipInfo
+    if api and api.GetInventoryItem then
+        for slot = 1, 19 do
+            local item = read(GetInventoryItemID, "player", slot)
+            if number(item) then
+                local data = read(api.GetInventoryItem, "player", slot)
+                local amount = tooltipBonus(data, false)
+                local _, _, _, _, _, _, _, _, _, _, _, class, subclass = Q.ItemInfo(item)
+                if slot == 16 and class == 2 and subclass == 20 then
+                    rod = amount
+                    if lureActive then lure = tooltipBonus(data, true) end
+                else
+                    gear = gear + amount
+                end
+            end
+        end
+    end
+    if api and api.GetUnitAura and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        for index = 1, 40 do
+            local aura = read(C_UnitAuras.GetAuraDataByIndex, "player", index, "HELPFUL")
+            if not aura then break end
+            local name = displayName(aura.name)
+            if name and (name == (_G.WELL_FED or "Well Fed") or name:lower() == "captain rumsey's lager") then
+                food = food + tooltipBonus(read(api.GetUnitAura, "player", index, "HELPFUL"))
+            end
+        end
+    end
+    if lureActive and lure == 0 then lure = knownLure or 0 end
+    return rod, lure, food, gear
+end
+
 -- Zone thresholds documented by the supplied Forever Fishing field guide.
 -- Map IDs keep ordinary zone lookup independent of the client's language.
 local mapZones = {

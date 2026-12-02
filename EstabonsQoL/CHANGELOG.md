@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.51
+
+- Added a dedicated Fishing Mode Box appearance section with a matching live preview.
+- Added a fishing skill breakdown for the rod, lure, food, and other gear.
+
 ## 0.3.50
 
 - Limited the XP bar height to 10–40.
