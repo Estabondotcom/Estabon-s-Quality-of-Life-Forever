@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.47
+
+- Added a custom circular fishing-mode toggle icon.
+
 ## 0.3.46
 
 - Added the addon logo to WoW’s AddOns list and the minimap button.
