@@ -269,13 +269,11 @@ function F:UpdateButton()
     local button = self.fishButton
     if not button then return end
     local positive = self.active == true
-    button:SetBackdropBorderColor(positive and .35 or .42, positive and .9 or .48, positive and 1 or .54, 1)
     button.icon:SetAlpha(positive and 1 or .7)
 end
 
 local function createFishButton(module)
-    local button = CreateFrame("Button", nil, UIParent, "BackdropTemplate")
-    Q.Surface(button, Q.Theme.inset)
+    local button = CreateFrame("Button", nil, UIParent)
     button:SetClampedToScreen(true)
     button:SetMovable(true)
     button:RegisterForClicks("LeftButtonUp")
@@ -291,10 +289,8 @@ local function createFishButton(module)
         self:SetPoint("CENTER", UIParent, "CENTER", c.buttonX, c.buttonY)
     end)
     button.icon = button:CreateTexture(nil, "ARTWORK")
-    button.icon:SetPoint("TOPLEFT", 3, -3)
-    button.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-    button.icon:SetTexture(133887)
-    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    button.icon:SetAllPoints(button)
+    button.icon:SetTexture(Q.media .. "FishingToggle.tga")
     button:SetScript("OnClick", function() module:Toggle() end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
