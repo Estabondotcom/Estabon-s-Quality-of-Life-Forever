@@ -304,7 +304,8 @@ end
 
 local function style(key, appearance, minHeight, prefix)
     local c, m = appearance or Q.Config(key), Q.modules[key]
-    minHeight = minHeight or (key == "fishing" and 96 or 20)
+    minHeight = minHeight or m.minHeight or (key == "fishing" and 96 or 20)
+    local maxHeight = m.maxHeight or 620
     prefix = prefix or ""
     local sample = add(CreateFrame("Frame", nil, content, "BackdropTemplate"), 5)
     sample:SetSize(432, 68)
@@ -323,7 +324,7 @@ local function style(key, appearance, minHeight, prefix)
         return function(value) c[field] = value apply() end
     end
     slider(prefix .. "Width", c.width, key == "loot" and 255 or key == "fishing" and 210 or 120, 1000, 5, adjust("width"))
-    slider(prefix .. "Height", math.max(minHeight, c.height), minHeight, 620, 1, adjust("height"))
+    slider(prefix .. "Height", math.max(minHeight, math.min(maxHeight, c.height)), minHeight, maxHeight, 1, adjust("height"))
     slider("Window opacity", c.opacity or 1, .05, 1, .05, adjust("opacity"))
     slider("Background opacity", c.bgAlpha or .85, 0, 1, .05, adjust("bgAlpha"))
     swatch("Text color", c, { "red", "green", "blue" }, { 1, 1, 1 }, apply)

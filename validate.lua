@@ -998,3 +998,12 @@ bags[1] = nil
 send("BAG_UPDATE_DELAYED")
 assert(not opener.pending and not next(opener.retries))
 print("Container retries are per slot and confirmed opens advance on bag updates.")
+
+local xpConfig = Q.Config("xp")
+xpConfig.height = 200
+experience:Apply(true)
+assert(xpConfig.height == 40 and experience.frame.height == 40)
+xpConfig.height = 4
+experience:Apply(true)
+assert(xpConfig.height == 10 and experience.frame.height == 10)
+print("Saved XP bar heights are clamped to the supported range.")

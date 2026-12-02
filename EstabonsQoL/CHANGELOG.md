@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.50
+
+- Limited the XP bar height to 10–40.
+
 ## 0.3.49
 
 - Retry containers that do not open on the first attempt and advance sooner when the bag update confirms an open.
