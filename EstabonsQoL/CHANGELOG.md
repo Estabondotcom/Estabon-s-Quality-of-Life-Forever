@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.46
+
+- Added the addon logo to WoW’s AddOns list and the minimap button.
+
 ## 0.3.45
 
 - Replaced all five bundled radial textures with original artwork.
