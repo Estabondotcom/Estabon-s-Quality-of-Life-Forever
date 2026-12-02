@@ -1,0 +1,71 @@
+# Licenses
+
+## FlareUI
+
+Radial engine, radial textures, and container opener adapted from FlareUI 7.1.7.
+
+MIT License
+
+Copyright (c) 2026 Malkkav
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Scope
+
+This license covers FlareUI's own source code. It does not cover:
+
+  * Media/Art, Media/Bars and Media/Icons - FlareUI's artwork, bar textures and
+    icons. They are not licensed for reuse.
+  * The third-party libraries in Libs/ and the fonts in Media/Fonts, which keep
+    their own licenses (see the LICENSES folder).
+
+
+## PlunderScroll
+
+Localized loot-message formatting adapted from PlunderScroll 1.1.0.
+
+MIT License
+
+Copyright (c) 2026 Bashkar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+## Source references
+
+GlowingNodes grants private, noncommercial use and modification of its original work. Estabon's Quality of Life implements its own overlay using the same client APIs. The reference archive did not establish code reuse permission for ForeverFishing, ForeverXPBar, MacroMakerForever, or ClamPulpFan. Those addons informed behavior and API choices. Their code, libraries, and media are absent from this package.
+
+The gathering flare textures in `Media/Gathering` were generated for Estabon's Quality of Life using mathematical shapes.

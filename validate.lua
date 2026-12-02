@@ -1,0 +1,958 @@
+local project = arg[1] or "EstabonsQoL"
+local folder = project .. "/"
+local files = {}
+for line in io.lines(folder .. "EstabonsQoL.toc") do
+    if line:match("%.lua$") then
+        local chunk, err = loadfile(folder .. line)
+        assert(chunk, err)
+        files[#files + 1] = chunk
+        print("Parsed " .. line)
+    end
+end
+assert(#files == 13)
+local frames = {}
+local methods = {
+    SetScript = function(self, key, fn) self.scripts[key] = fn end,
+    RegisterEvent = function(self, event) self.events[event] = true end,
+    UnregisterAllEvents = function(self) self.events = {} end,
+    UnregisterEvent = function(self, event) self.events[event] = nil end,
+    SetAttribute = function(self, key, value) self.attrs[key] = value end,
+    GetAttribute = function(self, key) return self.attrs[key] end,
+    SetText = function(self, value) self.text = value end,
+    AddMessage = function(self, value) self.lastMessage = value end,
+    GetText = function(self) return self.text end,
+    GetStringHeight = function() return 40 end,
+    SetupMenu = function(self, generator) self.menuGenerator = generator end,
+    GetStringWidth = function(self) return #(self.text or "") * 6 end,
+    SetTexture = function(self, texture) self.texture = texture end,
+    SetAlpha = function(self, alpha) self.alpha = alpha end,
+    GetFontString = function(self) return self end,
+    SetValue = function(self, value) self.value = value end,
+    GetValue = function(self) return self.value end,
+    GetVerticalScroll = function(self) return self.scrollOffset or 0 end,
+    SetVerticalScroll = function(self, value) self.scrollOffset = value end,
+    SetSize = function(self, w, h) self.width, self.height = w, h end,
+    SetPoint = function(self, ...) self.points = self.points or {} self.points[#self.points + 1] = { ... } end,
+    ClearAllPoints = function(self) self.points = {} end,
+    SetColorTexture = function(self, ...) self.color = { ... } end,
+    SetHeight = function(self, h) self.height = h end,
+    SetWidth = function(self, w) self.width = w end,
+    SetChecked = function(self, value) self.checked = value end,
+    GetChecked = function(self) return self.checked end,
+    GetFont = function() return "Fonts/FRIZQT__.TTF", 12 end,
+    GetFrameLevel = function() return 1 end,
+    GetEffectiveScale = function() return 1 end,
+    GetCenter = function() return 640, 360 end,
+    GetWidth = function(self) return self.width or 450 end,
+    GetHeight = function(self) return self.height or 185 end,
+    GetCVar = function() return "0" end,
+    GetName = function(self) return self.name end,
+    GetParent = function(self) return self.parent end,
+    SetParent = function(self, parent) self.parent = parent end,
+    SetOwner = function(self, owner) self.owner = owner end,
+    SetScale = function(self, scale) self.scale = scale end,
+    ClearLines = function(self) self.tooltipLines = {} end,
+    AddLine = function(self, text) self.tooltipLines[#self.tooltipLines + 1] = text end,
+    SetShown = function(self, shown) self.shown = shown end,
+    Show = function(self) self.shown = true end,
+    Hide = function(self) self.shown = false end,
+    IsShown = function(self) return self.shown end,
+}
+local function noop() end
+local function frame(_, name)
+    local o = setmetatable({ name = name, scripts = {}, events = {}, attrs = {} }, { __index = function(_, key) return methods[key] or (key:match("^[A-Z]") and noop or nil) end })
+    frames[#frames + 1] = o
+    if name then _G[name] = o end
+    return o
+end
+methods.CreateTexture, methods.CreateFontString, methods.CreateMaskTexture = frame, frame, frame
+methods.CreateLine = frame
+CreateFrame = frame
+UIParent, GameFontHighlight = frame(), frame()
+SlashCmdList = {}
+local now = 120
+function GetTime() return now end
+function UnitName() return "Test" end
+function GetRealmName() return "Mock Forever" end
+local xp = 100
+function UnitXP() return xp end
+function UnitXPMax() return 400 end
+function UnitLevel() return 10 end
+function UnitFactionGroup() return "Alliance" end
+function GetXPExhaustion() return 70 end
+function SecondsToTime() return "time" end
+function InCombatLockdown() return false end
+function GetCVar() return "1" end
+function SetCVar() end
+function GetBindingKey() return "F" end
+function GetBindingText(key) return key end
+function GetCVarBool() return false end
+function GetSpellInfo() return "Fishing" end
+function UnitExists() return false end
+function GetInventoryItemID() end
+function GetCursorInfo() end
+function UnitCastingInfo() end
+function UnitChannelInfo() end
+function UnitIsDeadOrGhost() return false end
+function canaccessvalue() return true end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+unpack = table.unpack or unpack
+function strtrim(s) return s:match("^%s*(.-)%s*$") end
+C_Timer = { NewTicker = function() return { Cancel = noop } end, After = noop }
+C_Texture = { GetAtlasInfo = function() return nil end }
+C_CVar = { GetCVar = GetCVar, SetCVar = SetCVar }
+C_GamePad = { IsEnabled = function() return false end }
+C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerNumFreeSlots = function() return 20, 0 end }
+C_Container.UseContainerItem = noop
+C_Container.GetContainerItemInfo = noop
+function hooksecurefunc(object, name, callback)
+    local original = object[name]
+    object[name] = function(...)
+        original(...)
+        callback(...)
+    end
+end
+C_Item = { GetItemInfo = function() return "Trout", nil, 1, nil, nil, nil, nil, nil, nil, 12345, 15 end, GetItemCount = function() return 0 end }
+ClearOverrideBindings, SetOverrideBindingClick, RegisterStateDriver = noop, noop, noop
+SecureHandlerSetFrameRef = function(owner, key, reference)
+    owner.refs = owner.refs or {}
+    owner.refs[key] = reference
+end
+SecureHandlerWrapScript = function(target, script, owner, snippet)
+    target.wrapped = target.wrapped or {}
+    target.wrapped[script] = { owner = owner, snippet = snippet }
+end
+SecureHandlerExecute = noop
+math.atan2 = math.atan2 or math.atan
+LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+YOU_LOOT_MONEY = "You loot %s."
+SILVER_AMOUNT = "%d Silver"
+COMBATLOG_XPGAIN_FIRSTPERSON = "%s dies, you gain %d experience."
+local Q
+local simulateSpacing = true
+local function send(event, ...)
+    if simulateSpacing and Q and (event == "CHAT_MSG_MONEY" or event == "CHAT_MSG_LOOT") then
+        now = math.max(now, Q.modules.loot.nextFeedAt or now)
+    end
+    for _, f in ipairs(frames) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+Minimap = CreateFrame("Frame")
+Minimap:SetSize(140, 140)
+local builtinCoins = os.getenv("FQOL_MOCK_COIN_TEXTURES") == "1"
+GetFileIDFromPath = function(path)
+    if not builtinCoins then return end
+    return ({ ["UI-GoldIcon.blp"] = 101, ["UI-SilverIcon.blp"] = 102, ["UI-CopperIcon.blp"] = 103 })[path:match("[^\\]+$")]
+end
+Q = {}
+for _, chunk in ipairs(files) do chunk(project, Q) end
+assert(#Q.order == 8)
+send("PLAYER_LOGIN")
+assert(Q.character and not Q.character.setup)
+for _, f in ipairs(frames) do
+    if f.text == "Save my choices" then f.scripts.OnClick(f) break end
+end
+assert(Q.character.setup)
+for _, module in ipairs(Q.order) do Q.character.enabled[module.key] = true end
+Q.Apply()
+xp = 140
+send("PLAYER_XP_UPDATE", "player")
+send("CHAT_MSG_COMBAT_XP_GAIN", "Mob 1 dies, you gain 10 experience. (+5 rested)")
+send("CHAT_MSG_COMBAT_XP_GAIN", "Mob 2 dies, you gain 30 experience.")
+send("QUEST_TURNED_IN", 55, 25)
+assert(Q.modules.xp.gained == 40 and Q.modules.xp.sampleXP == 40 and Q.modules.xp.questXP == 25)
+local link = "|cffffffff|Hitem:101|h[Trout]|h|r"
+send("CHAT_MSG_LOOT", "You receive loot: " .. link .. "x3.")
+send("CHAT_MSG_MONEY", "You loot 5 Silver.")
+assert(Q.modules.loot.items[link] == 3 and Q.modules.loot.money == 500)
+Q.modules.loot.session:Toggle()
+send("CHAT_MSG_LOOT", "You receive loot: " .. link .. "x2.")
+assert(Q.modules.loot.items[link] == 3)
+Q.modules.fishing:Toggle()
+assert(Q.modules.fishing.active and Q.character.fishingAudio)
+Q.modules.fishing:Toggle()
+assert(not Q.modules.fishing.active and not Q.character.fishingAudio)
+Q.Profile("account", true)
+assert(Q.Config("xp").width == 440)
+Q.modules.loot:Reset()
+Q.modules.xp:Reset()
+assert(Q.modules.loot.money == 0 and Q.modules.xp.sampleXP == 0)
+-- Settings pages and the editor use ordinary, non-secure click handlers.
+local function click(text, last)
+    local found
+    for _, frame in ipairs(frames) do
+        if frame.text == text and frame.scripts.OnClick then
+            found = frame
+            if not last then break end
+        end
+    end
+    assert(found, text)
+    found.scripts.OnClick(found)
+end
+click("Loot scroll and tracker")
+click("Experience bar")
+click("✓ Default · Aa 123", true)
+click("Gathering highlights")
+click("Radial menus")
+local radial = Q.modules.radial.engine
+local data = radial:GetRadial(radial:GetDefaultRadialID())
+local editor = Q.CreateRadialEditor(UIParent, radial, radial:GetDefaultRadialID(), Q.Config("radial"))
+for _ = 1, 6 do
+    for i = #frames, 1, -1 do
+        local frame = frames[i]
+        if frame.text and frame.text:find("  ›", 1, true) and frame.scripts.OnClick then
+            frame.scripts.OnClick(frame)
+            break
+        end
+    end
+end
+for i = #frames, 1, -1 do
+    local frame = frames[i]
+    if frame.result and frame.result.name == "Fishing mode" then frame.scripts.OnClick(frame) break end
+end
+assert(data.buttons[1] and data.buttons[1].kind == "fishing" and not Q.modules.fishing.active)
+click("Choose icon", true)
+for i = #frames, 1, -1 do
+    local frame = frames[i]
+    if frame.result and frame.result.icon == 134414 then frame.scripts.OnClick(frame) break end
+end
+assert(data.buttons[1].customIcon == 134414)
+click("Use action icon", true)
+assert(data.buttons[1].customIcon == nil)
+click("Remove slot", true)
+assert(#data.buttons == 0)
+local loot = Q.modules.loot
+loot.session:Toggle()
+for i = 1, 30 do
+    local item = ("|cffffffff|Hitem:%d|h[Item %02d]|h|r"):format(1000 + i, i)
+    send("CHAT_MSG_LOOT", "You receive loot: " .. item .. "x1.")
+end
+assert(#loot.entries == 30 and loot.itemRows[1].link:find("1001"))
+loot.scroll:SetVerticalScroll(230)
+loot:DrawItems()
+assert(loot.itemRows[1].link:find("1011"))
+loot:Reset()
+assert(#loot.entries == 0 and loot.empty.shown and not loot.itemRows[1].shown)
+print("Mock login, first-run save, all module enable, XP/loot events, fishing audio, profiles and resets passed.")
+local fish = Q.modules.fishing
+local rank, bonus
+C_TradeSkillUI = { GetProfessionInfoBySkillLineID = function() return { skillLevel = 0, skillModifier = 0 } end }
+C_SkillInfo = {
+    GetNumSkillLines = function() return 1 end,
+    GetSkillLineInfo = function() return { skillID = 356, rank = 300, modifier = 125 } end,
+}
+rank, bonus = Q.ReadFishingSkill()
+assert(rank == 300 and bonus == 125)
+C_Map = { GetBestMapForUnit = function() return 1447 end }
+local minimum, reliable = Q.ReadFishingArea()
+assert(minimum == 205 and reliable == 300)
+GetSubZoneText = function() return "Bay of Storms" end
+minimum, reliable = Q.ReadFishingArea()
+assert(minimum == 330 and reliable == 425)
+fish.fishButton.scripts.OnClick(fish.fishButton)
+assert(fish.active and fish.text.text:find("425 effective", 1, true) and fish.text.text:find("330 minimum", 1, true))
+fish.fishButton.scripts.OnClick(fish.fishButton)
+assert(not fish.active)
+GuildMicroButton = frame()
+MICRO_BUTTONS = { "GuildMicroButton", "ExtraMicroButton" }
+ExtraMicroButton = frame()
+click("Mini menu", true)
+for i = #frames, 1, -1 do
+    local f = frames[i]
+    if f.result and f.result.entry and f.result.entry.panel == "guild" then f.scripts.OnClick(f) break end
+end
+assert(data.buttons[1].panel == "guild")
+assert(radial:ResolveEntry(data.buttons[1]).attributes.macrotext == "/click GuildMicroButton")
+assert(radial:MiniMenuPanels().ExtraMicroButton)
+print("Fishing skill fallback, zone exceptions, on-screen toggle, and radial mini-menu assignment passed.")
+local activeBinding
+SetOverrideBinding = function(_, _, key, action) activeBinding = { key, action } end
+SetOverrideBindingClick = function(_, _, key, action) activeBinding = { key, action } end
+ClearOverrideBindings = function() activeBinding = nil end
+local config = Q.Config("fishing")
+config.actionKey = "BUTTON4"
+fish:Toggle()
+assert(activeBinding and activeBinding[1] == "BUTTON4" and activeBinding[2] == "ForeverQoLFishingAction")
+assert(fish.bindingText.text:find("BUTTON4", 1, true))
+UnitChannelInfo = function() return "Fishing" end
+fish:Update()
+assert(activeBinding and activeBinding[1] == "BUTTON4" and activeBinding[2] == "INTERACTTARGET")
+fish:Toggle()
+assert(not activeBinding)
+config.actionKey = ""
+UnitChannelInfo = function() end
+fish:Toggle()
+assert(activeBinding and activeBinding[1] == "F")
+fish:Toggle()
+print("Custom fishing cast, native catch, cleanup, and default binding passed.")
+click("Fishing")
+local cursor
+GetCursorInfo = function()
+    if cursor then return "item", cursor, "item:" .. cursor end
+end
+ClearCursor = function() cursor = nil end
+local previousItemInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(value)
+    local id = tonumber(tostring(value):match("%d+"))
+    if id == 6256 then return "Fishing Pole", "item:6256", nil, nil, nil, nil, nil, nil, "INVTYPE_2HWEAPON", 133887, 1, 2, 20 end
+    if id == 100 then return "Sword", "item:100", nil, nil, nil, nil, nil, nil, "INVTYPE_WEAPON", 134400, 1, 2, 7 end
+    if id == 101 then return "Shield", "item:101", nil, nil, nil, nil, nil, nil, "INVTYPE_SHIELD", 134401, 1, 4, 6 end
+    return previousItemInfo(value)
+end
+local function drop(label, id)
+    for _, f in ipairs(frames) do
+        if f.text == label and f.parent and f.parent.scripts.OnReceiveDrag then
+            cursor = id
+            f.parent.scripts.OnReceiveDrag(f.parent)
+            assert(not cursor)
+            return
+        end
+    end
+    error(label)
+end
+local drops = {}
+for _, f in ipairs(frames) do if f.scripts.OnReceiveDrag then drops[#drops + 1] = f end end
+assert(#drops >= 3)
+for index, id in ipairs({ 6256, 100, 101 }) do
+    cursor = id
+    drops[#drops - 3 + index].scripts.OnReceiveDrag()
+    assert(not cursor)
+end
+assert(Q.character.fishingSlots.pole == "item:6256" and Q.character.fishingSlots.main == "item:100" and Q.character.fishingSlots.off == "item:101")
+local equipped = { [16] = 100, [17] = 101 }
+GetInventoryItemID = function(_, slot) return equipped[slot] end
+GetInventoryItemLink = function(_, slot) return equipped[slot] and "item:" .. equipped[slot] end
+C_Item.GetItemCount = function() return 1 end
+C_Item.EquipItemByName = function(item, slot)
+    local id = tonumber(tostring(item):match("%d+"))
+    equipped[slot] = id
+    if id == 6256 then equipped[17] = nil end
+end
+GetWeaponEnchantInfo = function() return true end
+fish:Toggle()
+assert(fish.active and equipped[16] == 6256 and not equipped[17])
+fish:Toggle()
+assert(not fish.active and equipped[16] == 100 and equipped[17] == 101 and not Q.character.fishingGear)
+print("Drag-and-drop gear and two-handed pole round trip passed.")
+IsAltKeyDown = function() return false end
+IsControlKeyDown = function() return false end
+IsShiftKeyDown = function() return true end
+click("Radial menus")
+click("Click to record", true)
+local capture
+for _, f in ipairs(frames) do if f.record then capture = f end end
+assert(capture and not capture.controller)
+capture.scripts.OnKeyDown(capture, "G")
+capture.scripts.OnKeyUp(capture, "G")
+assert(radial:GetRadialKey(radial:GetDefaultRadialID()) == "SHIFT-G")
+click("Fishing")
+click("Click to record", true)
+assert(capture.controller)
+capture.scripts.OnGamePadButtonUp(capture, "PAD1")
+assert(config.controllerActionKey == "PAD1")
+config.actionKey = "BUTTON4"
+local recorded = {}
+SetOverrideBinding = function(_, _, key, action) recorded[key] = action end
+SetOverrideBindingClick = function(_, _, key, action) recorded[key] = action end
+ClearOverrideBindings = function() recorded = {} end
+fish:Toggle()
+assert(recorded.PAD1 == "ForeverQoLFishingAction" and recorded.BUTTON4 == recorded.PAD1)
+UnitChannelInfo = function() return "Fishing" end
+fish:Update()
+assert(recorded.PAD1 == "INTERACTTARGET" and recorded.BUTTON4 == recorded.PAD1)
+fish:Toggle()
+assert(next(recorded) == nil)
+config.actionKey, config.controllerActionKey = "PAD2", ""
+fish:Apply(true)
+assert(config.actionKey == "" and config.controllerActionKey == "PAD2")
+print("Recorded radial chord, fishing controller, both active keys, and migration passed.")
+
+loot:Reset()
+loot.money = 3
+loot.session.started = GetTime() - 3600
+loot.session.elapsed = 0
+loot:Apply(true)
+assert(loot.text.text:find(builtinCoins and "3|T103:13:13|t/hr" or "3c/hr", 1, true))
+loot.money = 10203
+loot:Apply(true)
+assert(loot.text.text:find(builtinCoins and "1|T101:13:13|t 2|T102:13:13|t 3|T103:13:13|t/hr" or "1g 2s 3c/hr", 1, true))
+GetCoinTextureString = function(amount, size)
+    assert(size > 0)
+    return tostring(amount) .. "|Tcoin:13|t"
+end
+loot.money = 3
+loot:Apply(true)
+assert(loot.text.text:find("3|Tcoin:13|t/hr", 1, true))
+send("CHAT_MSG_MONEY", "You loot 5 Silver.")
+assert(loot.feedRows[1].coins[1].label.text == "5" and loot.feedRows[1].coins[1].icon.shown)
+assert(not loot.feedRows[1].name.shown)
+GetCoinTextureString = function() return "plain text" end
+loot.money = 0
+loot:Apply(true)
+assert(loot.text.text:find(builtinCoins and "0|T103:13:13|t/hr" or "0c/hr", 1, true))
+print("Loot coin icons, text fallback, mixed denominations, and 3 copper per hour passed.")
+local glowModule = Q.modules.gather
+local glow = glowModule:NewGlow(UIParent)
+local appearance = glowModule:Appearance("herb")
+assert(appearance.beam and appearance.height == -45)
+glow:Configure(appearance, 1)
+assert(glow.scripts.OnUpdate)
+glow.scripts.OnUpdate(glow, .05)
+appearance.beam, appearance.speed = false, 0
+glow:Configure(appearance, .72, 110)
+assert(not glow.scripts.OnUpdate)
+print("Layered gathering glow and static preview configuration passed.")
+local uiCaster = ForeverQoL_RadialCaster
+local uiCatcher = ForeverQoL_RadialCatcher
+local header = uiCatcher.wrapped.OnClick.owner
+local attrs = header.attrs
+local env = setmetatable({
+    ACTIVE = "test", ROOT = "test", MODE = "click", OPENX = 225, OPENY = 100, CHILD = {},
+    gmatch = string.gmatch, newtable = function() return {} end,
+}, { __index = _G })
+attrs["test-count"], attrs["test-clickradius"], attrs["test-clickhit"] = 4, 70, 30
+attrs["test-s1-1-type"], attrs["test-s1-1-spell"] = "spell", 7620
+attrs["test-mousekey"] = nil
+local wasClosed, opened
+local control = {}
+function control:GetAttribute(key) return attrs[key] end
+function control:GetFrameRef(key) return header.refs[key] end
+function control:CallMethod() end
+function control:RunAttribute(key, ...)
+    if key == "flare-closeclick" then
+        if env.MODE == "click" then wasClosed, env.MODE = true, nil end
+    elseif key == "flare-openclick" then
+        opened, env.MODE, env.ROOT = true, "click", ...
+        return true
+    elseif attrs[key] then
+        return assert(load("return function(self, ...) " .. attrs[key] .. " end", key, "t", env))()(self, ...)
+    end
+end
+local px, py = 225, 170
+function header.refs.wheel:GetMousePosition()
+    return px / self:GetWidth(), py / self:GetHeight()
+end
+assert(control:RunAttribute("flare-select") == 1)
+local catcher = assert(load("return function(self, control, button) " .. uiCatcher.wrapped.OnClick.snippet .. " end", "catcher", "t", env))()
+local target = frame()
+catcher(target, control, "LeftButton")
+assert(wasClosed and target.attrs.spell == 7620)
+env.MODE, wasClosed, px, py = "click", nil, 410, 170
+target = frame()
+catcher(target, control, "LeftButton")
+assert(wasClosed and not target.attrs.spell)
+local caster = assert(load("return function(self, control, button, down) " .. uiCaster.wrapped.OnClick.snippet .. " end", "caster", "t", env))()
+wasClosed = nil
+caster(frame(), control, "test", true)
+assert(opened and env.MODE == "click")
+caster(frame(), control, "test", false)
+assert(not wasClosed)
+caster(frame(), control, "test", true)
+assert(wasClosed and not env.MODE)
+attrs["test-mousekey"], opened = "BUTTON4", nil
+caster(frame(), control, "test", true)
+assert(not opened)
+caster(frame(), control, "test", false)
+assert(opened)
+IsShiftKeyDown = function() return false end
+wasClosed, px, py = nil, 225, 170
+catcher(frame(), control, "Button4")
+assert(wasClosed)
+loot:Reset()
+loot.session.started = GetTime()
+local sampleLink = "|cffffffff|Hitem:275|h[Plain Name]|h|r"
+local genericInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(value)
+    if value == sampleLink then return "Plain Name", value, 3, nil, nil, nil, nil, nil, nil, 12345, 10203 end
+    return genericInfo(value)
+end
+ITEM_QUALITY_COLORS = { [3] = { hex = "|cff0070dd" } }
+send("CHAT_MSG_LOOT", "You receive loot: " .. sampleLink .. "x1.")
+local row = loot.feedRows[1]
+assert(row.name.text == "|cff0070ddPlain Name|r ×1")
+assert(row.icon.texture == 12345 and row.icon.points[1][5] == 0 and row.name.points[1][5] == 0)
+assert(row.coins[1].label.text == (builtinCoins and "1" or "1g"))
+assert(row.coins[2].label.text == (builtinCoins and "2" or "2s"))
+assert(row.coins[3].label.text == (builtinCoins and "3" or "3c"))
+assert(row.coins[1].icon.points[1][2] == row.coins[1].label and row.coins[1].icon.points[1][5] == 0)
+assert(loot.itemRows[1].name.text == row.name.text and loot.itemRows[1].link == sampleLink)
+print("Secure radial opening, selection, dismissal and repeat binding passed. Loot labels and inline alignment passed.")
+local targetGUID, targetName, object = "Creature-0-1-2-3-4", "Chest Scavenger", false
+UnitGUID = function() return targetGUID end
+UnitName = function() return targetName end
+UnitIsGameObject = function() return object end
+C_NamePlate = { GetNamePlateForUnit = function() return UIParent end }
+local gathering = Q.modules.gather
+gathering:Refresh()
+assert(not gathering.halo.shown)
+targetGUID, targetName, object = "GameObject-0-1-2-3-4", "Battered Chest", true
+gathering:Refresh()
+assert(gathering.halo.shown)
+targetName = "Silverleaf"
+gathering:Refresh()
+assert(not gathering.halo.shown)
+targetGUID, targetName = nil, nil
+C_TooltipInfo = { GetUnit = function() return { lines = { { leftText = "Battered Chest" } } } end }
+gathering:Refresh()
+assert(gathering.halo.shown)
+object = false
+gathering:Refresh()
+assert(not gathering.halo.shown)
+print("Chest object glows, corpse and herb rejection, and tooltip fallback passed.")
+local cursorTexture = "Interface\\Cursor\\GatherHerbs"
+gathering.probe.SetTexture = function(self, texture) self.texture = texture end
+gathering.probe.GetTexture = function(self) return self.texture end
+SetUnitCursorTexture = function(texture)
+    texture:SetTexture(cursorTexture)
+    return true
+end
+targetGUID, targetName, object = "GameObject-0-1-2-3-4", "Silverleaf", true
+gathering:Refresh()
+assert(gathering.halo.shown)
+targetName, cursorTexture = "Copper Vein", "Interface\\Cursor\\UnableMine"
+gathering:Refresh()
+assert(gathering.halo.shown)
+Q.Config("gather").ore = false
+gathering:Refresh()
+assert(not gathering.halo.shown)
+Q.Config("gather").ore = true
+targetGUID, targetName, object, cursorTexture = "Creature-0-1-2-3-4", "Dead Beast", false, "Interface\\Cursor\\LootAll"
+gathering:Refresh()
+assert(not gathering.halo.shown)
+cursorTexture = "Interface\\Cursor\\Skin"
+gathering:Refresh()
+assert(not gathering.halo.shown)
+print("Selected herbs, ore, category toggles, and lootable/skinnable corpse filtering passed.")
+local lootStyle = Q.Config("loot")
+assert(loot.divider.points[1][2] == loot.text and loot.divider.points[1][5] == -4)
+assert(loot.scroll.points[1][2] == loot.divider and loot.scroll.points[1][5] == -3)
+lootStyle.dividerGap, lootStyle.dividerThickness, lootStyle.dividerOpacity, lootStyle.dividerR = 7, 3, .5, .8
+local clock = loot.clock
+loot:ApplyDivider()
+assert(loot.divider.points[1][5] == -7 and loot.divider.height == 3)
+assert(loot.divider.color[1] == .8 and loot.divider.color[4] == .5 and loot.clock == clock)
+lootStyle.dividerThickness = 0
+loot:ApplyDivider()
+assert(not loot.divider.shown)
+print("Compact loot header anchors and adjustable divider passed.")
+click("Help")
+local helpBody
+for _, f in ipairs(frames) do
+    if f.text and f.text:find("The minimum-rarity menu shows items of the selected rarity or higher in the feed.", 1, true) then helpBody = f break end
+end
+assert(helpBody)
+local first = #frames + 1
+lootStyle.rarities, lootStyle.minQuality = { [2] = true, [5] = true }, 0
+click("Loot scroll and tracker")
+assert(not lootStyle.rarities and lootStyle.minQuality == 2)
+local rarityOptions = {}
+local root = { CreateRadio = function(_, label, selected, choose)
+    rarityOptions[#rarityOptions + 1] = { label = label, selected = selected, choose = choose }
+end }
+for i = first, #frames do
+    local f = frames[i]
+    if f.menuGenerator then f.menuGenerator(f, root) end
+end
+assert(#rarityOptions == 6 and rarityOptions[1].label == "Poor" and rarityOptions[6].label == "Legendary")
+assert(rarityOptions[3].selected())
+local gapBox, opacityBox
+for i = first, #frames do
+    local f = frames[i]
+    if f.scripts.OnEnterPressed and f.text == "7" then gapBox = f end
+    if f.scripts.OnEnterPressed and f.text == "50%" then opacityBox = f end
+end
+assert(gapBox and opacityBox)
+gapBox:SetText("999")
+gapBox.scripts.OnEnterPressed(gapBox)
+assert(lootStyle.dividerGap == 7)
+gapBox:SetText("0")
+gapBox.scripts.OnEnterPressed(gapBox)
+assert(lootStyle.dividerGap == 0 and loot.divider.points[1][5] == 0)
+opacityBox:SetText("33%")
+opacityBox.scripts.OnEnterPressed(opacityBox)
+assert(lootStyle.dividerOpacity == .33 and loot.divider.color[4] == .33)
+opacityBox:SetText("not a number")
+opacityBox.scripts.OnEscapePressed(opacityBox)
+assert(opacityBox.text == "33%")
+local beforeFeed = loot.feedEntries[#loot.feedEntries]
+local rarityItem = "|cffffffff|Hitem:286|h[Common item]|h|r"
+send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
+assert(loot.feedEntries[#loot.feedEntries] == beforeFeed and loot.items[rarityItem] == 1)
+rarityOptions[2].choose()
+assert(rarityOptions[2].selected())
+send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
+assert(loot.feedEntries[#loot.feedEntries] ~= beforeFeed and loot.items[rarityItem] == 2)
+print("Help, bounded slider input, and minimum rarity dropdown, migration and filtering passed.")
+lootStyle.direction = "DOWN"
+loot:Apply(true)
+local firstDown, secondDown = loot.feedRows[1], loot.feedRows[2]
+assert(firstDown.motion.points[1][1] == "TOP" and firstDown.motion.points[1][2] == loot.feedFrame)
+assert(secondDown.entry.target < firstDown.entry.target)
+now = now + lootStyle.duration + .55
+loot:UpdateFeed()
+assert(math.abs(loot.feedRows[1].alpha - .5) < .001)
+now = now + 1
+loot:UpdateFeed()
+assert(not loot.feedRows[1] and not loot.feedFrame.scripts.OnUpdate)
+print("Loot feed row alignment, direction, fade and expiry passed.")
+lootStyle.direction = "UP"
+loot:Apply(true)
+send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
+local animatedLoot = loot.feedRows[1]
+assert(animatedLoot.alpha == 0)
+now = now + .17
+loot:UpdateFeed()
+assert(math.abs(animatedLoot.alpha - .5) < .001)
+local rise = animatedLoot.motion.points[#animatedLoot.motion.points][5]
+now = now + .5
+loot:UpdateFeed()
+assert(animatedLoot.alpha == 1 and animatedLoot.motion.points[#animatedLoot.motion.points][5] > rise)
+lootStyle.animation = false
+loot:Apply(true)
+assert(animatedLoot.alpha == 1 and animatedLoot.motion.points[#animatedLoot.motion.points][5] == 0)
+print("Eased feed entrance, upward drift, and animation toggle passed.")
+local firstLootControl = #frames + 1
+click("Loot scroll and tracker")
+local order = {}
+for i = firstLootControl, #frames do
+    local f = frames[i]
+    if f.text then order[f.text] = i end
+end
+assert(order["Loot Feed"] < order["Feed height"])
+assert(order["Feed height"] < order["Session Tracker"])
+assert(order["Session Tracker"] < order["Gap above divider"])
+assert(order["Gap above divider"] < order["Shared Appearance"])
+assert(order["Shared Appearance"] < order["Font size"])
+print("Loot feed, session, and shared settings are grouped and ordered.")
+local originalWidth = lootStyle.width
+lootStyle.width = 255
+send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
+local compactRow = loot.feedRows[1]
+assert(compactRow.priceDivider.shown and compactRow.priceDivider.width == 1)
+assert(compactRow.priceDivider.points[1][2] == compactRow.name and compactRow.priceDivider.points[1][4] == 4)
+assert(compactRow.money.points[1][2] == compactRow.priceDivider and compactRow.money.points[1][4] == 4)
+assert(compactRow.name.width == compactRow.name:GetStringWidth())
+local longLink = "|cffffffff|Hitem:999|h[" .. string.rep("Long Item Name ", 20) .. "]|h|r"
+local getFeedItem = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(value)
+    if value == longLink then return longLink:match("|h%[(.-)%]|h"), value, 1, nil, nil, nil, nil, nil, nil, 12345, 10203 end
+    return getFeedItem(value)
+end
+send("CHAT_MSG_LOOT", "You receive loot: " .. longLink .. "x1.")
+compactRow = loot.feedRows[1]
+local maxNameWidth = lootStyle.width - 6 - 13 - 6 - 9 - compactRow.money:GetWidth()
+assert(compactRow.name.width == maxNameWidth and compactRow.name.width < compactRow.name:GetStringWidth())
+lootStyle.width = originalWidth
+print("Loot prices follow short item names and keep room beside long names.")
+
+send("CHAT_MSG_MONEY", "You loot 5 Silver.")
+assert(not loot.feedRows[1].priceDivider.shown)
+print("Price divider is visible on valued items and hidden on currency-only rows.")
+lootStyle.feed = false
+loot:Apply(true)
+lootStyle.feed, lootStyle.animation, lootStyle.direction = true, true, "UP"
+loot:Apply(true)
+simulateSpacing = false
+send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
+send("CHAT_MSG_LOOT", "You receive loot: " .. longLink .. "x1.")
+send("CHAT_MSG_MONEY", "You loot 5 Silver.")
+assert(#loot.feedEntries == 1 and #loot.feedQueue == 2)
+local oldest = loot.feedEntries[1]
+local currentRow = loot.feedRows[1]
+assert(currentRow.motion.points[#currentRow.motion.points][1] == "BOTTOM")
+assert(currentRow.motion.points[#currentRow.motion.points][4] == 0)
+assert(currentRow.motion.width == 13 + 6 + currentRow.name.width + 9 + currentRow.money.width)
+now = now + .47
+loot:UpdateFeed()
+assert(#loot.feedEntries == 1 and oldest.offset == 0)
+local positionBefore = currentRow.motion.points[#currentRow.motion.points][5]
+now = now + .06
+loot:UpdateFeed()
+assert(loot.feedRows[2] == currentRow)
+local positionAfter = currentRow.motion.points[#currentRow.motion.points][5]
+assert(positionAfter > positionBefore and positionAfter - positionBefore < 1)
+assert(#loot.feedEntries == 2 and #loot.feedQueue == 1)
+assert(oldest.offset == 0 and oldest.target > 0)
+assert(loot.feedEntries[2].link == longLink and loot.feedEntries[2].offset < 0)
+now = now + .23
+loot:UpdateFeed()
+assert(math.abs(oldest.offset - oldest.target * .5) < .001)
+now = now + .30
+loot:UpdateFeed()
+assert(#loot.feedEntries == 3 and #loot.feedQueue == 0 and loot.feedEntries[3].copper == 500)
+assert(loot.feedRows[3] == currentRow)
+assert(loot.feedRows[1].motion.width == loot.feedRows[1].money.width)
+print("Loot entries are centered and burst pickups slide in at separate times in acquisition order.")
+local experience = Q.modules.xp
+local menuOptions
+MenuUtil = { CreateContextMenu = function(owner, generate)
+    assert(owner == experience.frame)
+    menuOptions = {}
+    generate(owner, { CreateTitle = noop, CreateDivider = noop, CreateButton = function(_, label, action)
+        menuOptions[label] = action
+    end })
+end }
+experience.frame.scripts.OnMouseUp(experience.frame, "LeftButton")
+assert(not menuOptions)
+experience.frame.scripts.OnMouseUp(experience.frame, "RightButton")
+experience.gained, experience.killXP, experience.sampleXP, experience.samples, experience.questXP = 100, 50, 25, { 25 }, 60
+local started = experience.session.started
+menuOptions["Reset kills"]()
+assert(experience.gained == 100 and experience.killXP == 0 and experience.sampleXP == 0 and #experience.samples == 0)
+assert(experience.questXP == 60 and experience.session.started == started)
+experience.killXP = 5
+menuOptions["Reset quests"]()
+assert(experience.questXP == 0 and experience.gained == 100 and experience.killXP == 5)
+experience.questXP = 60
+menuOptions["Reset XP per hour"]()
+assert(experience.gained == 0 and experience.session:Time() == 0 and experience.questXP == 60 and experience.killXP == 5)
+if experience.session.started then experience.session:Toggle() end
+menuOptions["Reset all"]()
+assert(experience.session.started and experience.gained == 0 and experience.killXP == 0 and experience.questXP == 0)
+local startXP = UnitXP("player")
+local liveXP = startXP + 22
+UnitXP = function() return liveXP end
+send("PLAYER_XP_UPDATE", "player")
+send("QUEST_TURNED_IN", 101, 7)
+send("CHAT_MSG_COMBAT_XP_GAIN", "Wolf dies, you gain 15 experience.")
+assert(experience.gained == 22 and experience.questXP == 7 and experience.killXP == 15)
+experience.session:Toggle()
+liveXP = liveXP + 10
+menuOptions["Reset kills"]()
+assert(experience.session.started and experience.gained == 22 and experience.questXP == 7)
+liveXP = liveXP + 4
+send("PLAYER_XP_UPDATE", "player")
+assert(experience.gained == 26 and experience.killXP == 0)
+print("XP resets resume tracking, preserve other statistics, and skip gains made while paused.")
+local dings = 0
+PlaySoundFile = function(path, channel)
+    assert(path:find("NodeDing.ogg", 1, true) and channel == "SFX")
+    dings = dings + 1
+end
+gathering:Appearance("herb").sound = true
+gathering:Appearance("ore").sound = false
+gathering:Appearance("chest").sound = true
+targetGUID, targetName, object, cursorTexture = "GameObject-herb1", "Silverleaf", true, "Interface\\Cursor\\GatherHerbs"
+gathering:Refresh()
+assert(dings == 1)
+now = now + 2
+gathering:Refresh()
+assert(dings == 1)
+targetGUID = "Creature-loot"
+gathering:Refresh()
+targetGUID = "GameObject-herb1"
+gathering:Refresh()
+assert(dings == 1)
+targetGUID = "Creature-loot"
+gathering:Refresh()
+now = now + 1
+targetGUID = "GameObject-herb1"
+gathering:Refresh()
+assert(dings == 2)
+targetGUID, targetName, cursorTexture = "GameObject-ore1", "Copper Vein", "Interface\\Cursor\\Mine"
+gathering:Refresh()
+assert(dings == 2)
+targetGUID, targetName, cursorTexture = "GameObject-chest1", "Battered Chest", "Interface\\Cursor\\LootAll"
+gathering:Refresh()
+assert(dings == 3)
+print("Independent node dings, same-target suppression, and corpse exclusion passed.")
+local minimapButton = ForeverQoLMinimapButton
+assert(minimapButton.shown and minimapButton.points[1][2] == Minimap)
+GetCursorPosition = function() return 710, 360 end
+minimapButton.scripts.OnDragStart(minimapButton)
+minimapButton.scripts.OnUpdate(minimapButton)
+minimapButton.scripts.OnDragStop(minimapButton)
+assert(Q.character.minimapAngle == 0 and minimapButton.points[1][4] == 73)
+assert(not minimapButton.scripts.OnUpdate)
+Q.character.showMinimapButton = false
+Q.RefreshMinimapButton()
+assert(not minimapButton.shown)
+Q.character.showMinimapButton = true
+Q.RefreshMinimapButton()
+assert(minimapButton.shown and minimapButton.points[1][4] == 73)
+local openedSettings = false
+Q.OpenSettings = function() openedSettings = true end
+minimapButton.scripts.OnClick(minimapButton)
+assert(openedSettings)
+print("Minimap button opens settings, moves, saves its angle and honors visibility.")
+local tipModule = Q.modules.tooltips
+local tooltipCallbacks = {}
+TooltipDataProcessor = { AllTypes = 99, AddTooltipPostCall = function(kind, callback) tooltipCallbacks[kind] = callback end }
+Enum = { TooltipDataType = { Unit = 1, Item = 2, Spell = 3 } }
+local function tooltip()
+    local tip = frame()
+    tip.scale, tip.anchor = .9, "ANCHOR_NONE"
+    tip.GetScale = function(self) return self.scale end
+    tip.SetScale = function(self, scale) self.scale = scale end
+    tip.GetAnchorType = function(self) return self.anchor end
+    tip.SetAnchorType = function(self, anchor) self.anchor = anchor self:ClearAllPoints() end
+    tip.GetNumPoints = function(self) return #(self.points or {}) end
+    tip.GetPoint = function(self, i) return unpack(self.points[i]) end
+    tip.HookScript = function(self, event, callback) self.scripts[event] = callback end
+    tip.IsForbidden = function() return false end
+    tip.HasScript = function(_, name) return name == "OnTooltipCleared" end
+    tip:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -10, 10)
+    return tip
+end
+GameTooltip, AuraButtonTooltip, ShoppingTooltip1, ItemRefTooltip = tooltip(), tooltip(), tooltip(), tooltip()
+local tooltipStyle = Q.Config("tooltips")
+tooltipStyle.cursor, tooltipStyle.scale = true, 1.5
+tipModule:Apply(true)
+for _, kind in ipairs({ 1, 2, 3 }) do
+    tooltipCallbacks[99](GameTooltip, { type = kind })
+    assert(GameTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and math.abs(GameTooltip.scale - 1.35) < .0001)
+end
+AuraButtonTooltip.scripts.OnShow()
+assert(AuraButtonTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and math.abs(AuraButtonTooltip.scale - 1.35) < .0001)
+ShoppingTooltip1.scripts.OnShow()
+assert(ShoppingTooltip1.anchor == "ANCHOR_NONE" and math.abs(ShoppingTooltip1.scale - 1.35) < .0001)
+tooltipCallbacks[99](ItemRefTooltip, { type = 2 })
+assert(ItemRefTooltip.scale == .9 and ItemRefTooltip.anchor == "ANCHOR_NONE")
+tooltipStyle.cursor = false
+tipModule:Apply(true)
+assert(GameTooltip.anchor == "ANCHOR_NONE" and GameTooltip.points[1][4] == -10)
+assert(AuraButtonTooltip.anchor == "ANCHOR_NONE")
+tooltipStyle.cursor = true
+tooltipCallbacks[99](GameTooltip, { type = 2 })
+GameTooltip.scripts.OnTooltipCleared()
+assert(not tipModule.states[GameTooltip] and GameTooltip.anchor == "ANCHOR_NONE" and GameTooltip.scale == .9)
+GameTooltip.scripts.OnShow()
+assert(tipModule.states[GameTooltip] and GameTooltip.anchor == "ANCHOR_CURSOR_RIGHT")
+tipModule:Apply(false)
+assert(next(tipModule.states) == nil and GameTooltip.scale == .9 and AuraButtonTooltip.scale == .9 and ShoppingTooltip1.scale == .9)
+click("Hover tooltips")
+print("Hover tooltips cover unit, item, spell, manual, aura and comparison tips, with restoration and click-open isolation.")
+assert(Q.AddonTitle == "Estabon's Quality of Life")
+assert(SLASH_FOREVERQOL1 == "/eqol" and SLASH_FOREVERQOL2 == "/fqol")
+assert(Q.character == ForeverQoLDB.characters["Test-Mock Forever"])
+local sawBrand = false
+for _, f in ipairs(frames) do if f.text == "Estabon's\nQuality of Life" then sawBrand = true end end
+assert(sawBrand)
+local presets = {}
+GetMacroIndexByName = function(name)
+    for i, preset in ipairs(presets) do if preset.name == name then return i end end
+    return 0
+end
+GetMacroInfo = function(index)
+    local preset = presets[index]
+    if preset then return preset.name, 134400, preset.body end
+end
+CreateMacro = function(name, _, body)
+    presets[#presets + 1] = { name = name, body = body }
+    return #presets
+end
+EditMacro = function(index, _, _, body) presets[index].body = body return index end
+Q.modules.macros:Create("Healthstone")
+assert(presets[1].name == "EQL Healthstone")
+presets[1].name, presets[1].body = "FQ Healthstone", "#showtooltip"
+Q.character.macros.Healthstone = presets[1].body
+Q.modules.macros:Create("Healthstone")
+assert(#presets == 1 and presets[1].name == "FQ Healthstone")
+Q.modules.macros:Refresh()
+assert(presets[1].body:find("Healthstone", 1, true))
+print("New branding, legacy slash alias, settings identity, and legacy macro updates passed.")
+local tooltipPreview = EstabonsQoLUnitTooltipPreview
+assert(tooltipPreview.shown and tooltipPreview.tooltipLines[1] == "Example unit")
+local tipSettingsStart = #frames + 1
+click("Hover tooltips")
+assert(tooltipPreview == tipModule.preview)
+local scaleBox
+for i = tipSettingsStart, #frames do
+    local widget = frames[i]
+    if widget.text == "150%" and widget.scripts.OnEnterPressed then scaleBox = widget break end
+end
+assert(scaleBox)
+scaleBox:SetText("125%")
+scaleBox.scripts.OnEnterPressed(scaleBox)
+assert(math.abs(tooltipPreview.scale - 1.125) < .0001 and GameTooltip.scale == .9)
+assert(Q.media == "Interface\\AddOns\\EstabonsQoL\\Media\\")
+print("Tooltip preview scales independently and media resolves under the renamed addon.")
+
+
+loot:Reset()
+local box = "|cffffffff|Hitem:2001:0|h[Supply Box]|h|r"
+local contents = "|cffffffff|Hitem:2002|h[Contents]|h|r"
+local bags = {}
+C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 3 or 0 end
+C_Container.GetContainerItemInfo = function(bag, slot) if bag == 0 then return bags[slot] end end
+bags[1] = { itemID = 2001, hyperlink = box, hasLoot = true, stackCount = 2 }
+send("CHAT_MSG_LOOT", "You receive loot: " .. box .. "x2.")
+assert(loot.items[box] == 2)
+C_Container.UseContainerItem(0, 1)
+bags[2], bags[1] = bags[1], nil
+send("BAG_UPDATE_DELAYED")
+assert(loot.items[box] == 2)
+bags[2].stackCount = 1
+send("CHAT_MSG_LOOT", "You receive loot: " .. contents .. "x1.")
+send("BAG_UPDATE_DELAYED")
+send("BAG_UPDATE_DELAYED")
+assert(loot.items[box] == 1 and loot.items[contents] == 1)
+assert(loot.text.text:find("2 items", 1, true))
+assert(loot.text.text:find(builtinCoins and "30|T103:13:13|t vendor" or "30c vendor", 1, true))
+C_Container.UseContainerItem(0, 2)
+now = now + 6
+send("BAG_UPDATE_DELAYED")
+assert(loot.items[box] == 1)
+C_Container.UseContainerItem(0, 2)
+bags[2] = nil
+send("BAG_UPDATE_DELAYED")
+assert(not loot.items[box] and loot.items[contents] == 1)
+bags[3] = { itemID = 2001, hyperlink = box, hasLoot = true }
+C_Container.UseContainerItem(0, 3)
+bags[3] = nil
+send("BAG_UPDATE_DELAYED")
+assert(loot.items[contents] == 1)
+print("Consumed inventory containers are deducted once, and contents still count.")
+
+UnitChannelInfo = function() end
+local enchantTime = 1000
+GetWeaponEnchantInfo = function() return true, enchantTime end
+local fishingConfig = Q.Config("fishing")
+fishingConfig.lureOrder = "6533"
+fish:Toggle()
+assert(fish.action.attrs.type == "spell")
+enchantTime = 0
+fish:Update()
+assert(fish.action.attrs.type == "macro" and fish.action.attrs.macrotext:find("item:6533", 1, true))
+fish.action.scripts.PostClick(fish.action)
+now = now + 4.5
+fish:Update()
+assert(fish.attempt and not fish.signature:find("^macro"))
+now = now + 1
+fish:Update()
+assert(fish.action.attrs.type == "spell" and fish.failed["6533"])
+now = now + 20
+fish:Update()
+assert(fish.action.attrs.type == "macro")
+fish.action.scripts.PostClick(fish.action)
+enchantTime = 600000
+now = now + 5
+fish:Update()
+assert(fish.action.attrs.type == "spell" and not fish.attempt)
+enchantTime = 0
+fish:Update()
+assert(fish.action.attrs.type == "macro")
+fish:Toggle()
+print("Expired lures re-arm, and failed applications retry after cooldown.")
+
+local reloaded
+function ReloadUI()
+    reloaded = true
+    send("PLAYER_LOGOUT")
+end
+Q.OpenSettings()
+local notice
+for _, frame in ipairs(frames) do
+    if frame.text == "Requires reload" then notice = frame break end
+end
+assert(notice and not notice:IsShown())
+local apply = Q.modules.xp.Apply
+Q.modules.xp.Apply = function() return "reload" end
+Q.Apply()
+Q.modules.xp.Apply = apply
+assert(notice:IsShown())
+click("Reload UI")
+assert(reloaded)
+assert(Q.character.sessions == nil)
+print("Reload UI button and conditional header passed.")

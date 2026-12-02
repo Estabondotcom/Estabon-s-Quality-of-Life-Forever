@@ -1,0 +1,605 @@
+local _, Q = ...
+local L = {}
+Q.Register("loot", "Loot scroll and tracker", { width = 375, height = 315, feedHeight = 130, duration = 4, direction = "UP", feed = true, tracker = true, spacing = 24, animation = true, dividerGap = 4, dividerThickness = 1, dividerOpacity = .65 }, L)
+-- Localized chat formatter from PlunderScroll, MIT, copyright 2026 Bashkar.
+local function Compile(fmt, anchored)
+    local parts, i, first = {}, 1, nil
+    while true do
+        local s, e, pos, kind = fmt:find("%%(%d?)%$?([sd])", i)
+        parts[#parts + 1] = (fmt:sub(i, s and s - 1):gsub("[%^%$%(%)%.%[%]%*%+%-%?%%]", "%%%0"))
+        if not s then break end
+        first = first or tonumber(pos)
+        parts[#parts + 1] = kind == "d" and "(%d+)" or "(.-)"
+        i = e + 1
+    end
+    local p = table.concat(parts)
+    return { pat = anchored and ("^" .. p .. "$") or p, swap = first == 2 }
+end
+
+local compiled = {}
+local function Match(key, text, loose)
+    local id = loose and (key .. "~") or key
+    local c = compiled[id]
+    if c == nil then
+        local fmt = _G[key]
+        c = type(fmt) == "string" and fmt ~= "" and Compile(fmt, not loose) or false
+        compiled[id] = c
+    end
+    if not c then return end
+    local a, b = text:match(c.pat)
+    if c.swap then return b, a end
+    return a, b
+end
+Q.Match = Match
+local keys = { "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_BONUS_ROLL_SELF_MULTIPLE", "LOOT_ITEM_BONUS_ROLL_SELF" }
+local moneyKeys = { "YOU_LOOT_MONEY", "LOOT_MONEY_SPLIT", "YOU_LOOT_MONEY_GUILD", "LOOT_MONEY_SPLIT_GUILD" }
+local coins = { GOLD_AMOUNT = 10000, SILVER_AMOUNT = 100, COPPER_AMOUNT = 1 }
+
+local coinPaths = {
+    { 10000, "g", "Interface\\MoneyFrame\\UI-GoldIcon" },
+    { 100, "s", "Interface\\MoneyFrame\\UI-SilverIcon" },
+    { 1, "c", "Interface\\MoneyFrame\\UI-CopperIcon" },
+}
+local coinTextures = {}
+
+local function coinTexture(path)
+    local texture = coinTextures[path]
+    if texture == nil then
+        if GetFileIDFromPath then
+            local ok, id = pcall(GetFileIDFromPath, path .. ".blp")
+            texture = ok and type(id) == "number" and id > 0 and id or false
+        else
+            texture = path
+        end
+        coinTextures[path] = texture
+    end
+    return texture
+end
+
+local function money(copper)
+    -- The rate is fractional in copper. Display whole copper without rounding it up.
+    copper = math.max(0, math.floor(copper))
+    local size = Q.Config("loot").fontSize or 13
+    if GetCoinTextureString then
+        local ok, formatted = pcall(GetCoinTextureString, copper, size)
+        if ok and type(formatted) == "string" and formatted:find("|T", 1, true) then return formatted end
+    end
+    local denominations = {}
+    local remaining = copper
+    for _, coin in ipairs(coinPaths) do
+        local divisor, letter, path = coin[1], coin[2], coin[3]
+        local quantity = math.floor(remaining / divisor)
+        remaining = remaining % divisor
+        if quantity > 0 or (divisor == 1 and copper == 0) then
+            local texture = coinTexture(path)
+            denominations[#denominations + 1] = texture
+                and ("%d|T%s:%d:%d|t"):format(quantity, texture, size, size)
+                or (quantity .. letter)
+        end
+    end
+    return table.concat(denominations, " ")
+end
+
+local function vendor(item)
+    return select(11, Q.ItemInfo(item))
+end
+
+local function draw(self)
+    local total, count, missing = 0, 0, 0
+    for link, quantity in pairs(self.items) do
+        local value = vendor(link)
+        count = count + quantity
+        if value then total = total + quantity * value else missing = missing + quantity end
+    end
+    local elapsed = self.session:Time()
+    self.text:SetText(string.format("%d items   •   %s looted\n%s vendor   •   %s combined%s\n%s/hr   •   %s",
+        count, money(self.money), money(total), money(total + self.money), missing > 0 and " (pricing pending)" or "",
+        money((total + self.money) * 3600 / math.max(1, elapsed)), SecondsToTime(elapsed)))
+end
+
+local function labelItem(text, link, name, quality, count, cfg)
+    local label = name or link:match("|h(.-)|h") or link
+    if not name then label = label:gsub("^%[(.*)%]$", "%1") end
+    local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    local hex = color and color.hex
+    if not hex and quality and GetItemQualityColor then
+        local r, g, b = GetItemQualityColor(quality)
+        if r and g and b then hex = ("|cff%02x%02x%02x"):format(math.floor(r * 255 + .5), math.floor(g * 255 + .5), math.floor(b * 255 + .5)) end
+    end
+    hex = hex or link:match("^|c%x%x%x%x%x%x%x%x")
+    if hex then label = hex .. label .. "|r" end
+    Q.Font(text, cfg)
+    text:SetText(label .. " ×" .. count)
+end
+
+L.MAX_MIN_QUALITY = 5
+
+function L:MinimumQuality()
+    local cfg = Q.Config("loot")
+    if type(cfg.rarities) == "table" then
+        -- The old checkboxes can have gaps. Keep their lowest selected tier.
+        local minimum = self.MAX_MIN_QUALITY
+        for quality = 0, self.MAX_MIN_QUALITY do
+            if cfg.rarities[quality] then minimum = quality break end
+        end
+        cfg.minQuality, cfg.rarities = minimum, nil
+    end
+    return math.max(0, math.min(self.MAX_MIN_QUALITY, math.floor(tonumber(cfg.minQuality) or 0)))
+end
+
+local MAX_FEED_ROWS = 12
+local FADE_IN, FADE_SECONDS, DRIFT = .34, 1.10, 28.5
+local FEED_INTERVAL, FEED_SLIDE = .52, .46
+local FEED_INSET, FEED_GAP = 3, 6
+local PRICE_DIVIDER_GAP, PRICE_DIVIDER_WIDTH = 4, 1
+
+local function smooth(progress)
+    progress = math.min(1, math.max(0, progress))
+    return progress * progress * (3 - 2 * progress)
+end
+
+local function feedRow(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetAllPoints(parent)
+    row.motion = CreateFrame("Frame", nil, row)
+    row.icon = row.motion:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("LEFT", row.motion, "LEFT", 0, 0)
+    row.name = Q.Text(row.motion)
+    row.name:SetPoint("LEFT", row.icon, "RIGHT", FEED_GAP, 0)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row.priceDivider = row.motion:CreateTexture(nil, "ARTWORK")
+    row.priceDivider:SetColorTexture(.68, .76, .80, .78)
+    row.priceDivider:SetPoint("LEFT", row.name, "RIGHT", PRICE_DIVIDER_GAP, 0)
+    row.money = CreateFrame("Frame", nil, row.motion)
+    row.coins = {}
+    for i = 1, #coinPaths do
+        row.coins[i] = { label = Q.Text(row.money), icon = row.money:CreateTexture(nil, "ARTWORK") }
+    end
+    return row
+end
+
+local function paintCoins(row, copper, cfg, size)
+    local used, width = 0, 0
+    if copper then
+        local remaining = copper
+        for _, coin in ipairs(coinPaths) do
+            local divisor, letter, path = unpack(coin)
+            local quantity = math.floor(remaining / divisor)
+            remaining = remaining % divisor
+            if quantity > 0 or (divisor == 1 and copper == 0) then
+                used = used + 1
+                local part = row.coins[used]
+                local texture = coinTexture(path)
+                if not texture and GetCoinTextureString then
+                    local ok, formatted = pcall(GetCoinTextureString, divisor, size)
+                    if ok and type(formatted) == "string" then
+                        local native = formatted:match("|T([^:|]+)")
+                        texture = tonumber(native) or native
+                    end
+                end
+                Q.Font(part.label, cfg)
+                part.label:SetText(texture and tostring(quantity) or quantity .. letter)
+                part.label:ClearAllPoints()
+                part.label:SetPoint("LEFT", row.money, "LEFT", width, 0)
+                part.label:Show()
+                part.icon:SetTexture(texture or nil)
+                part.icon:ClearAllPoints()
+                part.icon:SetPoint("LEFT", part.label, "RIGHT", 2, 0)
+                part.icon:SetSize(size, size)
+                part.icon:SetShown(texture ~= nil and texture ~= false)
+                width = width + part.label:GetStringWidth() + (texture and size + 2 or 0) + 5
+            end
+        end
+    end
+    for i = used + 1, #row.coins do
+        row.coins[i].label:Hide()
+        row.coins[i].icon:Hide()
+    end
+    row.money:SetWidth(math.max(1, width - 5))
+    row.money:SetShown(used > 0)
+end
+
+local function feedOffset(entry, now)
+    local progress = smooth((now - entry.slideStarted) / FEED_SLIDE)
+    return entry.from + (entry.target - entry.from) * progress
+end
+
+function L:DrawFeed()
+    local cfg = Q.Config("loot")
+    local size = cfg.fontSize or 13
+    local rowHeight = size + 4
+    local stride = rowHeight + cfg.spacing
+    local driftRoom = cfg.animation and DRIFT or 0
+    local shown = math.min(#self.feedEntries, math.max(1, math.floor((cfg.feedHeight + cfg.spacing - driftRoom) / stride)))
+    if cfg.animation then shown = math.min(#self.feedEntries, shown + 1) end
+    local down = cfg.direction == "DOWN"
+    local direction = down and -1 or 1
+    local now = GetTime()
+    local previousRows, visibleRows = self.feedRows, {}
+    local retained = {}
+    for i = 1, shown do
+        local entry = self.feedEntries[#self.feedEntries - i + 1]
+        local row = entry.row
+        if not row then
+            row = table.remove(self.feedPool) or feedRow(self.feedFrame)
+            entry.row, row.entry = row, entry
+        end
+        retained[row] = true
+        visibleRows[i] = row
+        local offset = direction * (i - 1) * stride - (down and driftRoom or 0)
+        if entry.target ~= offset then
+            entry.from = entry.target and feedOffset(entry, now) or (offset - direction * rowHeight)
+            entry.target, entry.slideStarted = offset, now
+        end
+        row.motion:SetHeight(rowHeight)
+        row.money:SetHeight(rowHeight)
+        row.money:ClearAllPoints()
+        local amount = entry.copper
+        if entry.link then
+            local name, _, quality, _, _, _, _, _, _, icon, vendor = Q.ItemInfo(entry.link)
+            row.icon:SetSize(size, size)
+            row.icon:SetTexture(icon or 134400)
+            labelItem(row.name, entry.link, name, quality, entry.count, cfg)
+            if vendor then amount = vendor * entry.count end
+        end
+        row.icon:SetShown(entry.link ~= nil)
+        row.name:SetShown(entry.link ~= nil)
+        paintCoins(row, amount, cfg, size)
+        local showPriceDivider = entry.link ~= nil and amount ~= nil
+        row.priceDivider:SetShown(showPriceDivider)
+        local usedWidth = row.money:GetWidth()
+        if entry.link then
+            local available = cfg.width - FEED_INSET * 2 - size - FEED_GAP
+            if showPriceDivider then
+                available = available - PRICE_DIVIDER_GAP * 2 - PRICE_DIVIDER_WIDTH - row.money:GetWidth()
+                row.priceDivider:SetSize(PRICE_DIVIDER_WIDTH, size)
+            end
+            row.name:SetWidth(0)
+            local width = math.ceil(row.name:GetStringWidth())
+            local nameWidth = math.max(1, math.min(width, available))
+            row.name:SetWidth(nameWidth)
+            usedWidth = size + FEED_GAP + nameWidth
+                + (showPriceDivider and PRICE_DIVIDER_GAP * 2 + PRICE_DIVIDER_WIDTH + row.money:GetWidth() or 0)
+            row.money:SetPoint("LEFT", row.priceDivider, "RIGHT", PRICE_DIVIDER_GAP, 0)
+        else
+            row.money:SetPoint("LEFT", row.motion, "LEFT", 0, 0)
+        end
+        row.motion:SetWidth(usedWidth)
+        row:Show()
+    end
+    for _, row in ipairs(previousRows) do
+        if not retained[row] then
+            row:Hide()
+            row.entry.row, row.entry = nil, nil
+            self.feedPool[#self.feedPool + 1] = row
+        end
+    end
+    self.feedRows = visibleRows
+end
+
+function L:UpdateFeed()
+    local cfg = Q.Config("loot")
+    local now = GetTime()
+    local lifetime = cfg.duration + (cfg.animation and FADE_SECONDS or 0)
+    local changed = false
+    while self.feedEntries[1] and now - self.feedEntries[1].received >= lifetime do
+        table.remove(self.feedEntries, 1)
+        changed = true
+    end
+    local interval = cfg.animation and FEED_INTERVAL or 0
+    while self.feedQueue[1] and (not self.nextFeedAt or now >= self.nextFeedAt or interval == 0) do
+        local entry = table.remove(self.feedQueue, 1)
+        entry.received = now
+        self.feedEntries[#self.feedEntries + 1] = entry
+        if #self.feedEntries > MAX_FEED_ROWS then table.remove(self.feedEntries, 1) end
+        self.nextFeedAt = now + interval
+        changed = true
+    end
+    if changed then self:DrawFeed() end
+    if not self.feedEntries[1] and not self.feedQueue[1] then
+        self.feedFrame:SetScript("OnUpdate", nil)
+        return
+    end
+    local edge = cfg.direction == "DOWN" and "TOP" or "BOTTOM"
+    for _, row in ipairs(self.feedRows) do
+        local entry = row.entry
+        local age = math.max(0, now - entry.received)
+        local alpha, rise = 1, 0
+        if cfg.animation then
+            alpha = smooth(age / FADE_IN) * smooth((lifetime - age) / FADE_SECONDS)
+            rise = DRIFT * math.min(1, age / lifetime)
+        end
+        entry.offset = cfg.animation and feedOffset(entry, now) or entry.target
+        row:SetAlpha(alpha)
+        if row.motionEdge ~= edge then
+            row.motion:ClearAllPoints()
+            row.motionEdge = edge
+        end
+        row.motion:SetPoint(edge, self.feedFrame, edge, 0, entry.offset + rise)
+    end
+end
+
+local function announce(self, link, quantity, copper)
+    local cfg = Q.Config("loot")
+    if not cfg.feed or (link and (select(3, Q.ItemInfo(link)) or 0) < self:MinimumQuality()) then return end
+    self.feedQueue[#self.feedQueue + 1] = { link = link, count = quantity, copper = copper }
+    self:UpdateFeed()
+    self.feedFrame:SetScript("OnUpdate", function() self:UpdateFeed() end)
+end
+
+function L:Summary()
+    local entries = {}
+    for link, count in pairs(self.items or {}) do
+        local value = vendor(link)
+        entries[#entries + 1] = { link = link, count = count, value = value and value * count }
+    end
+    table.sort(entries, function(a, b)
+        if a.value ~= b.value then return (a.value or -1) > (b.value or -1) end
+        return a.link < b.link
+    end)
+    return entries
+end
+
+function L:DrawItems()
+    local scroll, child, cfg = self.scroll, self.itemContent, Q.Config("loot")
+    local rowHeight = math.max(22, (cfg.fontSize or 13) + 9)
+    local entries = self.entries
+    local height = scroll:GetHeight()
+    local width = math.max(1, scroll:GetWidth())
+    local contentHeight = math.max(1, #entries * rowHeight)
+    if child:GetWidth() ~= width or child:GetHeight() ~= contentHeight then child:SetSize(width, contentHeight) end
+    local offset = math.min(scroll:GetVerticalScroll() or 0, math.max(0, #entries * rowHeight - height))
+    if offset ~= scroll:GetVerticalScroll() then scroll:SetVerticalScroll(offset) end
+    local first = math.floor(offset / rowHeight) + 1
+    local visible = math.min(math.ceil(height / rowHeight) + 1, #entries - first + 1)
+    for index = 1, visible do
+        local row = self.itemRows[index]
+        if not row then
+            row = CreateFrame("Button", nil, child)
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(17, 17)
+            row.icon:SetPoint("LEFT", 3, 0)
+            row.name = Q.Text(row)
+            row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+            row.name:SetJustifyH("LEFT")
+            row.value = Q.Text(row)
+            row.value:SetPoint("RIGHT", -4, 0)
+            row.name:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
+            row.name:SetWordWrap(false)
+            row:SetScript("OnEnter", function(item)
+                GameTooltip:SetOwner(item, "ANCHOR_RIGHT")
+                GameTooltip:SetHyperlink(item.link)
+                GameTooltip:Show()
+            end)
+            row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            self.itemRows[index] = row
+        end
+        local item = entries[first + index - 1]
+        row.link = item.link
+        row:ClearAllPoints()
+        local y = -(first + index - 2) * rowHeight
+        row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, y)
+        row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, y)
+        row:SetHeight(rowHeight)
+        local name, _, quality, _, _, _, _, _, _, icon = Q.ItemInfo(item.link)
+        row.icon:SetTexture(icon or 134400)
+        labelItem(row.name, item.link, name, quality, item.count, cfg)
+        Q.Font(row.value, cfg)
+        row.value:SetText(item.value and money(item.value) or "Pending")
+        row:Show()
+    end
+    for index = visible + 1, #self.itemRows do
+        if self.itemRows[index] then self.itemRows[index]:Hide() end
+    end
+    self.empty:SetShown(#entries == 0)
+end
+
+function L:RefreshItems()
+    self.entries = self:Summary()
+    self:DrawItems()
+end
+
+local function bagCount(itemID)
+    local count = 0
+    Q.BagItems(function(info)
+        if info.itemID == itemID then count = count + (info.stackCount or 1) end
+    end)
+    return count
+end
+
+function L:TrackContainerUse(bag, slot)
+    if not Q.Enabled("loot") or not self.session
+        or (MerchantFrame and MerchantFrame:IsShown())
+        or (BankFrame and BankFrame:IsShown())
+        or (GuildBankFrame and GuildBankFrame:IsShown())
+        or (MailFrame and MailFrame:IsShown())
+        or (TradeFrame and TradeFrame:IsShown())
+        or (AuctionHouseFrame and AuctionHouseFrame:IsShown())
+        or (AuctionFrame and AuctionFrame:IsShown()) then return end
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    local id = info and info.itemID
+    if not id or info.hasLoot ~= true then return end
+    local pattern = "|Hitem:" .. id .. "[:|]"
+    local tracked
+    for link in pairs(self.items) do
+        if link:find(pattern) then tracked = true break end
+    end
+    if not tracked then return end
+    local pending = self.containerUses[id]
+    if not pending or GetTime() > pending.expires then
+        pending = { count = bagCount(id), uses = 0 }
+        self.containerUses[id] = pending
+    end
+    pending.uses = pending.uses + 1
+    pending.link = info.hyperlink
+    pending.expires = GetTime() + 5
+end
+
+function L:ReconcileContainerUses()
+    local changed
+    for id, pending in pairs(self.containerUses) do
+        if GetTime() > pending.expires then
+            self.containerUses[id] = nil
+        else
+            local count = bagCount(id)
+            local used = math.min(pending.uses, pending.count - count)
+            pending.count = count
+            if used > 0 then
+                pending.uses = pending.uses - used
+                if pending.uses == 0 then self.containerUses[id] = nil end
+                local function deduct(link)
+                    local quantity = self.items[link] or 0
+                    local take = math.min(quantity, used)
+                    if take == 0 then return end
+                    self.items[link] = quantity > take and quantity - take or nil
+                    used = used - take
+                    changed = true
+                end
+                if pending.link then deduct(pending.link) end
+                for link in pairs(self.items) do
+                    if used == 0 then break end
+                    if link:find("|Hitem:" .. id .. "[:|]") then deduct(link) end
+                end
+            end
+        end
+    end
+    if changed then self:RefreshItems() end
+end
+
+function L:Reset()
+    if not self.session then return end
+    self.session:Reset()
+    self.items, self.money, self.containerUses = {}, 0, {}
+    self:RefreshItems()
+    draw(self)
+end
+
+function L:ApplyDivider()
+    if not self.divider then return end
+    local c = Q.Config("loot")
+    local divider = self.divider
+    divider:ClearAllPoints()
+    divider:SetPoint("TOPLEFT", self.text, "BOTTOMLEFT", 0, -c.dividerGap)
+    divider:SetPoint("TOPRIGHT", self.text, "BOTTOMRIGHT", 0, -c.dividerGap)
+    divider:SetHeight(math.max(1, c.dividerThickness))
+    divider:SetColorTexture(c.dividerR or .40, c.dividerG or .50, c.dividerB or .62, c.dividerOpacity)
+    divider:SetShown(c.dividerThickness > 0)
+end
+
+function L:Apply(enabled)
+    if not self.frame and not enabled then return end
+    if not self.frame then
+        self.frame = Q.Panel("loot", 375, 315, -155)
+        self.text = Q.Text(self.frame)
+        self.text:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 10, -11)
+        self.text:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -10, -11)
+        self.text:SetJustifyH("CENTER")
+        self.divider = self.frame:CreateTexture(nil, "ARTWORK")
+        self.toggle = Q.Button(self.frame, "Pause", 85, function(button)
+            self.session:Toggle()
+            button:SetText(self.session.started and "Pause" or "Resume")
+        end)
+        self.toggle:SetPoint("BOTTOMLEFT", 12, 10)
+        self.reset = Q.Button(self.frame, "Reset", 85, function() self:Reset() end)
+        self.reset:SetPoint("BOTTOMRIGHT", -12, 10)
+        self.scroll = CreateFrame("ScrollFrame", nil, self.frame, "UIPanelScrollFrameTemplate")
+        self.scroll:SetPoint("TOPLEFT", self.divider, "BOTTOMLEFT", 0, -3)
+        self.scroll:SetPoint("BOTTOMRIGHT", -32, 42)
+        self.itemContent = CreateFrame("Frame", nil, self.scroll)
+        self.itemContent:SetSize(1, 1)
+        self.scroll:SetScrollChild(self.itemContent)
+        self.entries, self.itemRows = {}, {}
+        self.empty = Q.Text(self.frame)
+        self.empty:SetPoint("TOPLEFT", self.scroll, "TOPLEFT", 5, -6)
+        self.empty:SetText("No items in this session.")
+        self.scroll:HookScript("OnVerticalScroll", function() self:DrawItems() end)
+        self.scroll:HookScript("OnSizeChanged", function() self:DrawItems() end)
+        self.feedFrame = Q.Panel("loot", 375, 130, 145)
+        self.feedFrame:SetScript("OnDragStop", function(frame)
+            frame:StopMovingOrSizing()
+            local x, y = frame:GetCenter()
+            local ux, uy = UIParent:GetCenter()
+            local cfg = Q.Config("loot")
+            cfg.feedX, cfg.feedY = x - ux, y - uy
+        end)
+        if self.feedFrame.SetClipsChildren then self.feedFrame:SetClipsChildren(true) end
+        self.feedRows, self.feedEntries, self.feedQueue, self.feedPool = {}, {}, {}, {}
+        self.session, self.items, self.money, self.containerUses = Q.Session(), {}, 0, {}
+        if hooksecurefunc and C_Container and C_Container.UseContainerItem and C_Container.GetContainerItemInfo then
+            hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot) self:TrackContainerUse(bag, slot) end)
+        end
+        self.frame:SetScript("OnEvent", function(_, event, message)
+            if event == "CHAT_MSG_LOOT" then
+                for _, key in ipairs(keys) do
+                    local link, count = Match(key, message)
+                    if link and link:find("|Hitem:", 1, true) then
+                        count = tonumber(count) or 1
+                        if self.session.started then
+                            self.items[link] = (self.items[link] or 0) + count
+                            self:RefreshItems()
+                        end
+                        announce(self, link, count)
+                        break
+                    end
+                end
+            elseif event == "CHAT_MSG_MONEY" then
+                for _, key in ipairs(moneyKeys) do
+                    local amount = Match(key, message)
+                    if amount then
+                        local copper = 0
+                        for coin, multiplier in pairs(coins) do
+                            copper = copper + (tonumber(Match(coin, amount, true)) or 0) * multiplier
+                        end
+                        if copper > 0 then
+                            if self.session.started then self.money = self.money + copper end
+                            announce(self, nil, nil, copper)
+                        end
+                        break
+                    end
+                end
+            elseif event == "BAG_UPDATE_DELAYED" then
+                self:ReconcileContainerUses()
+            else
+                self:RefreshItems()
+                if self.feedEntries[1] then self:DrawFeed() end
+            end
+            draw(self)
+        end)
+    end
+    self.frame:UnregisterAllEvents()
+    if self.clock then self.clock:Cancel() self.clock = nil end
+    local c = Q.Config("loot")
+    Q.Style(self.frame, "loot", 375, 315, -155)
+    -- Existing profiles can still have the old summary-only height.
+    self.frame:SetHeight(math.max(205, c.height))
+    Q.Font(self.empty, c)
+    self:ApplyDivider()
+    self:RefreshItems()
+    Q.Font(self.text, c)
+    self.feedFrame:ClearAllPoints()
+    self.feedFrame:SetPoint("CENTER", UIParent, "CENTER", c.feedX or 0, c.feedY or 145)
+    self.feedFrame:SetSize(c.width, c.feedHeight)
+    self.feedFrame:SetAlpha(c.opacity or 1)
+    self.feedFrame:EnableMouse(Q.unlocked == true)
+    Q.Background(self.feedFrame, c, Q.unlocked and .8 or c.feedBackground and (c.bgAlpha or .85) or 0)
+    if not enabled or not c.feed then
+        self.feedEntries, self.feedQueue, self.nextFeedAt = {}, {}, nil
+    end
+    self:DrawFeed()
+    self:UpdateFeed()
+    self.frame:SetShown(enabled and c.tracker)
+    self.feedFrame:SetShown(enabled and c.feed)
+    if enabled then
+        if self.disabledRunning then self.session:Toggle() self.disabledRunning = nil end
+        Q.Listen(self.frame, "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT")
+        self.clock = C_Timer.NewTicker(1, function() if self.frame:IsShown() then draw(self) end end)
+    else
+        self.containerUses = {}
+        if self.session.started then
+            self.session:Toggle()
+            self.disabledRunning = true
+        end
+    end
+    draw(self)
+end
