@@ -1,6 +1,19 @@
 local _, Q = ...
 local L = {}
 Q.Register("loot", "Loot scroll and tracker", { width = 375, height = 315, feedHeight = 130, duration = 4, direction = "UP", feed = true, tracker = true, spacing = 24, animation = true, dividerGap = 4, dividerThickness = 1, dividerOpacity = .65 }, L)
+local sharedAppearance = { "width", "opacity", "font", "fontSize", "red", "green", "blue",
+    "bgAlpha", "bgR", "bgG", "bgB", "bgGradient", "bgDirection", "bgEndR", "bgEndG", "bgEndB" }
+
+function L:FeedAppearance()
+    local cfg = Q.Config("loot")
+    if not cfg.feedAppearance then
+        local appearance = { height = cfg.feedHeight }
+        for _, field in ipairs(sharedAppearance) do appearance[field] = cfg[field] end
+        cfg.feedAppearance = appearance
+    end
+    return cfg.feedAppearance
+end
+
 -- Localized chat formatter from PlunderScroll, MIT, copyright 2026 Bashkar.
 local function Compile(fmt, anchored)
     local parts, i, first = {}, 1, nil
@@ -207,11 +220,12 @@ end
 
 function L:DrawFeed()
     local cfg = Q.Config("loot")
-    local size = cfg.fontSize or 13
+    local appearance = self:FeedAppearance()
+    local size = appearance.fontSize or 13
     local rowHeight = size + 4
     local stride = rowHeight + cfg.spacing
     local driftRoom = cfg.animation and DRIFT or 0
-    local shown = math.min(#self.feedEntries, math.max(1, math.floor((cfg.feedHeight + cfg.spacing - driftRoom) / stride)))
+    local shown = math.min(#self.feedEntries, math.max(1, math.floor((appearance.height + cfg.spacing - driftRoom) / stride)))
     if cfg.animation then shown = math.min(#self.feedEntries, shown + 1) end
     local down = cfg.direction == "DOWN"
     local direction = down and -1 or 1
@@ -240,17 +254,17 @@ function L:DrawFeed()
             local name, _, quality, _, _, _, _, _, _, icon, vendor = Q.ItemInfo(entry.link)
             row.icon:SetSize(size, size)
             row.icon:SetTexture(icon or 134400)
-            labelItem(row.name, entry.link, name, quality, entry.count, cfg)
+            labelItem(row.name, entry.link, name, quality, entry.count, appearance)
             if vendor then amount = vendor * entry.count end
         end
         row.icon:SetShown(entry.link ~= nil)
         row.name:SetShown(entry.link ~= nil)
-        paintCoins(row, amount, cfg, size)
+        paintCoins(row, amount, appearance, size)
         local showPriceDivider = entry.link ~= nil and amount ~= nil
         row.priceDivider:SetShown(showPriceDivider)
         local usedWidth = row.money:GetWidth()
         if entry.link then
-            local available = cfg.width - FEED_INSET * 2 - size - FEED_GAP
+            local available = appearance.width - FEED_INSET * 2 - size - FEED_GAP
             if showPriceDivider then
                 available = available - PRICE_DIVIDER_GAP * 2 - PRICE_DIVIDER_WIDTH - row.money:GetWidth()
                 row.priceDivider:SetSize(PRICE_DIVIDER_WIDTH, size)
@@ -579,10 +593,11 @@ function L:Apply(enabled)
     Q.Font(self.text, c)
     self.feedFrame:ClearAllPoints()
     self.feedFrame:SetPoint("CENTER", UIParent, "CENTER", c.feedX or 0, c.feedY or 145)
-    self.feedFrame:SetSize(c.width, c.feedHeight)
-    self.feedFrame:SetAlpha(c.opacity or 1)
+    local appearance = self:FeedAppearance()
+    self.feedFrame:SetSize(appearance.width, appearance.height)
+    self.feedFrame:SetAlpha(appearance.opacity or 1)
     self.feedFrame:EnableMouse(Q.unlocked == true)
-    Q.Background(self.feedFrame, c, Q.unlocked and .8 or c.feedBackground and (c.bgAlpha or .85) or 0)
+    Q.Background(self.feedFrame, appearance, Q.unlocked and .8 or c.feedBackground and (appearance.bgAlpha or .85) or 0)
     if not enabled or not c.feed then
         self.feedEntries, self.feedQueue, self.nextFeedAt = {}, {}, nil
     end
