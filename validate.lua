@@ -619,14 +619,15 @@ for i = firstLootControl, #frames do
     local f = frames[i]
     if f.text then order[f.text] = i end
 end
-assert(order["Loot Feed"] < order["Feed height"])
-assert(order["Feed height"] < order["Session Tracker"])
+assert(order["Loot Feed"] < order["Feed Height"])
+assert(order["Feed Height"] < order["Session Tracker"])
 assert(order["Session Tracker"] < order["Gap above divider"])
-assert(order["Gap above divider"] < order["Shared Appearance"])
-assert(order["Shared Appearance"] < order["Font size"])
-print("Loot feed, session, and shared settings are grouped and ordered.")
-local originalWidth = lootStyle.width
-lootStyle.width = 255
+assert(order["Gap above divider"] < order["Session Width"])
+assert(order["Session Width"] < order["Font size"])
+print("Loot feed and session appearance settings are grouped and ordered.")
+local feedAppearance = loot:FeedAppearance()
+local originalWidth = feedAppearance.width
+feedAppearance.width = 255
 send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
 local compactRow = loot.feedRows[1]
 assert(compactRow.priceDivider.shown and compactRow.priceDivider.width == 1)
@@ -641,9 +642,9 @@ C_Item.GetItemInfo = function(value)
 end
 send("CHAT_MSG_LOOT", "You receive loot: " .. longLink .. "x1.")
 compactRow = loot.feedRows[1]
-local maxNameWidth = lootStyle.width - 6 - 13 - 6 - 9 - compactRow.money:GetWidth()
+local maxNameWidth = feedAppearance.width - 6 - 13 - 6 - 9 - compactRow.money:GetWidth()
 assert(compactRow.name.width == maxNameWidth and compactRow.name.width < compactRow.name:GetStringWidth())
-lootStyle.width = originalWidth
+feedAppearance.width = originalWidth
 print("Loot prices follow short item names and keep room beside long names.")
 
 send("CHAT_MSG_MONEY", "You loot 5 Silver.")
@@ -956,3 +957,18 @@ click("Reload UI")
 assert(reloaded)
 assert(Q.character.sessions == nil)
 print("Reload UI button and conditional header passed.")
+
+local originalFeedAppearance = lootStyle.feedAppearance
+local savedWidth, savedHeight, savedOpacity = lootStyle.width, lootStyle.height, lootStyle.opacity
+lootStyle.feedAppearance = nil
+lootStyle.width, lootStyle.height, lootStyle.opacity = 485, 365, .7
+local migratedFeed = loot:FeedAppearance()
+assert(migratedFeed.width == 485 and migratedFeed.height == lootStyle.feedHeight and migratedFeed.opacity == .7)
+migratedFeed.width, migratedFeed.height, migratedFeed.opacity = 270, 95, .4
+loot:Apply(true)
+assert(loot.frame.width == 485 and loot.frame.height == 365 and loot.frame.alpha == .7)
+assert(loot.feedFrame.width == 270 and loot.feedFrame.height == 95 and loot.feedFrame.alpha == .4)
+lootStyle.width, lootStyle.height, lootStyle.opacity = savedWidth, savedHeight, savedOpacity
+lootStyle.feedAppearance = originalFeedAppearance
+loot:Apply(true)
+print("Legacy loot styling migrates and both windows keep independent dimensions and opacity.")

@@ -302,9 +302,10 @@ local function gradient(title, c, prefix, keys, first, last, apply)
     draw()
 end
 
-local function style(key)
-    local c, m = Q.Config(key), Q.modules[key]
-    local minHeight = key == "fishing" and 96 or 20
+local function style(key, appearance, minHeight, prefix)
+    local c, m = appearance or Q.Config(key), Q.modules[key]
+    minHeight = minHeight or (key == "fishing" and 96 or 20)
+    prefix = prefix or ""
     local sample = add(CreateFrame("Frame", nil, content, "BackdropTemplate"), 5)
     sample:SetSize(432, 68)
     sample:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
@@ -321,10 +322,8 @@ local function style(key)
     local function adjust(field)
         return function(value) c[field] = value apply() end
     end
-    slider("Width", c.width, key == "loot" and 255 or key == "fishing" and 210 or 120, 1000, 5, adjust("width"))
-    if key ~= "loot" then
-        slider("Height", math.max(minHeight, c.height), minHeight, 620, 1, adjust("height"))
-    end
+    slider(prefix .. "Width", c.width, key == "loot" and 255 or key == "fishing" and 210 or 120, 1000, 5, adjust("width"))
+    slider(prefix .. "Height", math.max(minHeight, c.height), minHeight, 620, 1, adjust("height"))
     slider("Window opacity", c.opacity or 1, .05, 1, .05, adjust("opacity"))
     slider("Background opacity", c.bgAlpha or .85, 0, 1, .05, adjust("bgAlpha"))
     swatch("Text color", c, { "red", "green", "blue" }, { 1, 1, 1 }, apply)
@@ -414,13 +413,12 @@ function views.loot()
         end
     end)
     y = y + 32
-    slider("Feed height", c.feedHeight, 40, 620, 1, set("feedHeight"))
     slider("Display seconds", c.duration, 1, 60, 1, set("duration"))
     slider("Line spacing", c.spacing, 0, 40, 1, set("spacing"))
     choice("Scroll direction", c.direction, { { "UP", "Up" }, { "DOWN", "Down" } }, set("direction"))
+    style("loot", tracker:FeedAppearance(), 40, "Feed ")
     section("Session Tracker")
     options("loot", { { "tracker", "Show session window" } })
-    slider("Session window height", math.max(205, c.height), 205, 620, 1, set("height"))
     local function divider(key)
         return function(value) c[key] = value tracker:ApplyDivider() end
     end
@@ -428,8 +426,7 @@ function views.loot()
     slider("Divider thickness (0 hides)", c.dividerThickness, 0, 8, 1, divider("dividerThickness"))
     slider("Divider opacity", c.dividerOpacity, 0, 1, .05, divider("dividerOpacity"))
     swatch("Divider color", c, { "dividerR", "dividerG", "dividerB" }, { .40, .50, .62 }, function() tracker:ApplyDivider() end)
-    section("Shared Appearance")
-    style("loot")
+    style("loot", c, 205, "Session ")
 end
 
 function views.xp()

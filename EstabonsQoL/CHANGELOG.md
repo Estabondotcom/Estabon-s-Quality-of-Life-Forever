@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.48
+
+- Split loot feed and session tracker appearance controls within the Loot tab. Existing appearance settings carry over to both.
+
 ## 0.3.47
 
 - Added a custom circular fishing-mode toggle icon.
