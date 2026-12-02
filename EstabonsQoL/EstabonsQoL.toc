@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: Estabon's Quality of Life
 ## Notes: Modular quality-of-life tools for WoW Forever
-## Version: 0.3.44
+## Version: 0.3.45
 ## SavedVariables: ForeverQoLDB
 Core.lua
 Minimap.lua

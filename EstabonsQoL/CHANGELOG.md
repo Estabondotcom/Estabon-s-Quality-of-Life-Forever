@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.45
+
+- Replaced all five bundled radial textures with original artwork.
+
 ## 0.3.44
 
 - Removed loot and XP session persistence and the login/reload session prompt.
