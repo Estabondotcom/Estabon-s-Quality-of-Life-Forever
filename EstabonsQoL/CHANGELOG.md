@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.52
+
+- Synchronized incoming and existing loot feed rows so they slide together at the same speed.
+
+## 0.3.51
+
+- Added a dedicated Fishing Mode Box appearance section with a matching live preview.
+- Added a fishing skill breakdown for the rod, lure, food, and other gear.
+
+## 0.3.50
+
+- Limited the XP bar height to 10–40.
+
 ## 0.3.49
 
 - Retry containers that do not open on the first attempt and advance sooner when the bag update confirms an open.

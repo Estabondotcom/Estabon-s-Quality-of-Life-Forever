@@ -177,6 +177,15 @@ local function hasActiveLure()
     return type(remaining) ~= "number" or remaining > 0
 end
 
+local function bonusText(base, bonus, rod, lure, food, gear)
+    local text = ("Skill %s  •  Rod +%d  •  Lure +%d\nFood +%d  •  Gear +%d"):format(base or "—", rod, lure, food, gear)
+    local remaining = bonus and (bonus - rod - lure - food - gear)
+    if remaining and remaining ~= 0 then text = text .. ("  •  Unattributed %+d"):format(remaining) end
+    return text
+end
+
+local lureBonus = { [6529] = 25, [6530] = 50, [6532] = 75, [6533] = 100, [6811] = 50, [7307] = 75 }
+
 function F:Update()
     if not self.active or InCombatLockdown() then return end
     if self.poleDeadline then
@@ -197,10 +206,21 @@ function F:Update()
         or base and ("%d base  •  bonus unavailable"):format(base) or "Fishing skill unavailable"
     local area = minimum and ("%d minimum  •  %d no-escape (guide)"):format(minimum, reliable)
         or "Area skill requirement unavailable"
-    local text = effective .. "\n" .. area
+    local now, lureActive = GetTime(), hasActiveLure()
+    if not lureActive then self.appliedLure = nil end
+    if self.attempt and lureActive then
+        self.appliedLure = self.attempt.id
+        self.bonusReadAt = nil
+    end
+    if self.lastLureActive ~= lureActive or not self.bonusReadAt or now >= self.bonusReadAt + 2 then
+        self.bonusReadAt, self.lastLureActive = now, lureActive
+        self.bonusSources = { Q.ReadFishingBonusSources(lureActive, lureBonus[tonumber(self.appliedLure)]) }
+    end
+    local text = effective .. "\n" .. bonusText(base, bonus, unpack(self.bonusSources)) .. "\n" .. area
     if self.lastHUD ~= text then
         self.lastHUD = text
         self.text:SetText(text)
+        self:SizeBox(self.frame, Q.Config("fishing"))
     end
     local binding = #labels > 0 and table.concat(labels, " / ") or "Bind Interact"
     if self.lastBinding ~= binding then
@@ -208,8 +228,6 @@ function F:Update()
         self.bindingText:SetText("|cff5cdec7" .. binding .. "|r   Apply Lure / Cast / Catch")
     end
     local action, payload
-    local now = GetTime()
-    local lureActive = hasActiveLure()
     if self.attempt then
         if lureActive then
             self.failed[self.attempt.id] = nil
@@ -326,6 +344,7 @@ function F:Toggle()
     end
     local cfg = Q.Config("fishing")
     self.active, self.failed, self.attempt, self.hold = true, {}, nil, 0
+    self.bonusReadAt, self.appliedLure = nil, nil
     local ready, reason = applyGear(Q.character)
     if not ready then
         self.active = nil
@@ -342,6 +361,59 @@ function F:Toggle()
     self:UpdateButton()
     self:Update()
     self.timer = C_Timer.NewTicker(.2, function() self:Update() end)
+end
+
+function F:BuildBox(frame)
+    Q.Surface(frame)
+    local header = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    header:SetPoint("TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", -1, -1)
+    header:SetHeight(29)
+    header:SetColorTexture(.06, .16, .18, .84)
+    local icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(Q.media .. "FishingToggle.tga")
+    icon:SetSize(17, 17)
+    icon:SetPoint("TOPLEFT", 11, -7)
+    local heading = Q.Text(frame)
+    heading:SetPoint("LEFT", icon, "RIGHT", 7, 0)
+    heading:SetText("Fishing mode")
+    heading:SetTextColor(unpack(Q.Theme.accent))
+    frame.fishingText = Q.Text(frame)
+    frame.fishingText:SetPoint("TOPLEFT", 12, -36)
+    frame.fishingText:SetPoint("TOPRIGHT", -12, -36)
+    frame.fishingText:SetJustifyH("LEFT")
+    frame.fishingBinding = Q.Text(frame)
+    frame.fishingBinding:SetPoint("BOTTOMLEFT", 12, 8)
+    frame.fishingBinding:SetPoint("BOTTOMRIGHT", -12, 8)
+    frame.fishingBinding:SetJustifyH("LEFT")
+    local rule = frame:CreateTexture(nil, "ARTWORK")
+    rule:SetPoint("BOTTOMLEFT", frame.fishingBinding, "TOPLEFT", 0, 4)
+    rule:SetPoint("BOTTOMRIGHT", frame.fishingBinding, "TOPRIGHT", 0, 4)
+    rule:SetHeight(1)
+    rule:SetColorTexture(unpack(Q.Theme.border))
+end
+
+function F:SizeBox(frame, cfg)
+    frame:SetWidth(math.max(210, cfg.width))
+    local bodyHeight = frame.fishingText:GetStringHeight()
+    frame:SetHeight(math.max(cfg.height, 58 + math.max(bodyHeight, ((cfg.fontSize or 13) + 2) * 4)))
+end
+
+function F:StyleBox(frame, cfg)
+    Q.Font(frame.fishingText, cfg)
+    local path = GameFontHighlight:GetFont()
+    frame.fishingBinding:SetFont(cfg.font or path, math.min(cfg.fontSize or 13, 15), "")
+    frame.fishingBinding:SetTextColor(unpack(Q.Theme.muted))
+    self:SizeBox(frame, cfg)
+end
+
+function F:PreviewBox(frame, cfg)
+    frame:SetAlpha(cfg.opacity or 1)
+    Q.Background(frame, cfg)
+    frame.fishingText:SetText("425 effective (300 + 125)\n" .. bonusText(300, 125, 20, 75, 10, 20)
+        .. "\n330 minimum  •  425 no-escape (guide)")
+    frame.fishingBinding:SetText("|cff5cdec7F|r   Apply Lure / Cast / Catch")
+    self:StyleBox(frame, cfg)
 end
 
 function F:Apply(enabled)
@@ -379,33 +451,8 @@ function F:Apply(enabled)
     if not self.frame then
         self.frame = Q.Panel("fishing", 300, 96, 210)
         self.fishButton = createFishButton(self)
-        Q.Surface(self.frame)
-        local header = self.frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-        header:SetPoint("TOPLEFT", 1, -1)
-        header:SetPoint("TOPRIGHT", -1, -1)
-        header:SetHeight(29)
-        header:SetColorTexture(.06, .16, .18, .84)
-        local icon = self.frame:CreateTexture(nil, "ARTWORK")
-        icon:SetTexture(133887)
-        icon:SetSize(17, 17)
-        icon:SetPoint("TOPLEFT", 11, -7)
-        local heading = Q.Text(self.frame)
-        heading:SetPoint("LEFT", icon, "RIGHT", 7, 0)
-        heading:SetText("Fishing mode")
-        heading:SetTextColor(unpack(Q.Theme.accent))
-        self.text = Q.Text(self.frame)
-        self.text:SetPoint("TOPLEFT", 12, -36)
-        self.text:SetPoint("TOPRIGHT", -12, -36)
-        self.text:SetJustifyH("LEFT")
-        self.bindingText = Q.Text(self.frame)
-        self.bindingText:SetPoint("BOTTOMLEFT", 12, 8)
-        self.bindingText:SetPoint("BOTTOMRIGHT", -12, 8)
-        self.bindingText:SetJustifyH("LEFT")
-        local rule = self.frame:CreateTexture(nil, "ARTWORK")
-        rule:SetPoint("BOTTOMLEFT", self.bindingText, "TOPLEFT", 0, 4)
-        rule:SetPoint("BOTTOMRIGHT", self.bindingText, "TOPRIGHT", 0, 4)
-        rule:SetHeight(1)
-        rule:SetColorTexture(unpack(Q.Theme.border))
+        self:BuildBox(self.frame)
+        self.text, self.bindingText = self.frame.fishingText, self.frame.fishingBinding
         self.owner, self.toggleOwner = makeOwner(), makeOwner()
         self.action = CreateFrame("Button", "ForeverQoLFishingAction", UIParent, "SecureActionButtonTemplate")
         self.action:SetScript("PostClick", function(button)
@@ -418,16 +465,12 @@ function F:Apply(enabled)
         self.toggle:SetScript("OnClick", function() self:Toggle() end)
     end
     Q.Style(self.frame, "fishing", 300, 96, 210)
-    self.frame:SetSize(math.max(210, cfg.width), math.max(cfg.height, 55 + (cfg.fontSize or 13) * 3))
+    self:StyleBox(self.frame, cfg)
     self.fishButton:SetSize(cfg.buttonSize, cfg.buttonSize)
     self.fishButton:ClearAllPoints()
     self.fishButton:SetPoint("CENTER", UIParent, "CENTER", cfg.buttonX or 190, cfg.buttonY or 120)
     self.fishButton:SetShown(enabled and cfg.showButton)
     self:UpdateButton()
-    Q.Font(self.text, cfg)
-    local path = GameFontHighlight:GetFont()
-    self.bindingText:SetFont(cfg.font or path, math.min(cfg.fontSize or 13, 15), "")
-    self.bindingText:SetTextColor(unpack(Q.Theme.muted))
     ClearOverrideBindings(self.toggleOwner)
     if enabled and cfg.toggleKey ~= "" then
         SetOverrideBindingClick(self.toggleOwner, false, cfg.toggleKey, self.toggle:GetName())

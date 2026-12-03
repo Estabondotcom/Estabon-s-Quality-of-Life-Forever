@@ -218,7 +218,7 @@ local function feedOffset(entry, now)
     return entry.from + (entry.target - entry.from) * progress
 end
 
-function L:DrawFeed()
+function L:DrawFeed(now)
     local cfg = Q.Config("loot")
     local appearance = self:FeedAppearance()
     local size = appearance.fontSize or 13
@@ -229,7 +229,7 @@ function L:DrawFeed()
     if cfg.animation then shown = math.min(#self.feedEntries, shown + 1) end
     local down = cfg.direction == "DOWN"
     local direction = down and -1 or 1
-    local now = GetTime()
+    now = now or GetTime()
     local previousRows, visibleRows = self.feedRows, {}
     local retained = {}
     for i = 1, shown do
@@ -243,7 +243,7 @@ function L:DrawFeed()
         visibleRows[i] = row
         local offset = direction * (i - 1) * stride - (down and driftRoom or 0)
         if entry.target ~= offset then
-            entry.from = entry.target and feedOffset(entry, now) or (offset - direction * rowHeight)
+            entry.from = entry.target and feedOffset(entry, now) or (offset - direction * stride)
             entry.target, entry.slideStarted = offset, now
         end
         row.motion:SetHeight(rowHeight)
@@ -310,7 +310,7 @@ function L:UpdateFeed()
         self.nextFeedAt = now + interval
         changed = true
     end
-    if changed then self:DrawFeed() end
+    if changed then self:DrawFeed(now) end
     if not self.feedEntries[1] and not self.feedQueue[1] then
         self.feedFrame:SetScript("OnUpdate", nil)
         return
