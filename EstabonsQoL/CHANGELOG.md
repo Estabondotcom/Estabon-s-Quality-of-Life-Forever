@@ -2,7 +2,13 @@
 
 ## 0.3.52
 
-- Synchronized incoming and existing loot feed rows so they slide together at the same speed.
+### Changes since v0.3.48
+
+- **Loot feed:** Incoming and existing rows slide together, keeping the spacing steady as queued loot appears.
+- **Container opening:** Failed opens retry per bag slot, and the opener advances as soon as a bag update confirms success.
+- **XP bar:** Height can be set from 10 to 40 using the slider or manual entry. Existing heights are clamped to this range.
+- **Fishing Mode Box:** The Fishing tab has a dedicated appearance section with a live preview.
+- **Fishing skill:** The box shows base skill and bonuses from your rod, lure, food, and other gear. Any unexplained bonus is labeled **Unattributed**.
 
 ## 0.3.51
 
