@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.58
+
+### Changes since v0.3.52
+
+- **Automatic containers:** Newly looted clams and other eligible containers open as soon as the catch is collected, including when you catch multiple items at once.
+- **Quick Loot compatibility:** Auto Containers waits for EllesmereUI Quick Loot to finish its queued pickups when used alongside WoW Auto Loot.
+- **Long fishing sessions:** The opener recovers from missed loot-window close events and makes containers eligible again after a retry cooldown.
+- **Fishing skill:** Fishing bonuses from active Well Fed buffs now appear under **Food**.
+
+## 0.3.57
+
+- Read fishing bonuses from active Well Fed buffs and show the amount under Food.
+
+## 0.3.56
+
+- Wait for EllesmereUI Quick Loot to finish queued pickups before opening a newly looted container.
+
+## 0.3.55
+
+- Start opening containers as soon as the last item in a multi-item catch is collected, even if the empty loot window is still visible.
+
+## 0.3.54
+
+- Open newly caught clams and other eligible containers between fishing casts. Recognize known clams while their loot flag is still loading.
+
+## 0.3.53
+
+- Recheck newly looted bags as the loot window closes and item data becomes available, so eligible containers can open with the bags closed.
+
 ## 0.3.52
 
 ### Changes since v0.3.48

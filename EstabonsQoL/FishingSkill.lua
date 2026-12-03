@@ -91,6 +91,50 @@ local function tooltipBonus(data, temporary)
     return total
 end
 
+local function isFoodBuff(name)
+    name = displayName(name)
+    if not name then return false end
+    name = name:lower()
+    local wellFed = (displayName(_G.WELL_FED) or "Well Fed"):lower()
+    return name:find(wellFed, 1, true) == 1 or name:find("well fed", 1, true) == 1
+        or name == "captain rumsey's lager"
+end
+
+local function foodBonus(text)
+    text = displayName(text)
+    if not text then return end
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):lower()
+    local amount = text:match("%+(%d+)%s+fishing")
+        or text:match("fishing[%s%a]*%+(%d+)")
+        or text:match("fishing[%s%a]-by%s+(%d+)")
+        or text:match("(%d+)%s+fishing skill")
+    return tonumber(amount)
+end
+
+local function readFoodBonus(aura, index, api)
+    local spell = number(aura.spellId) and aura.spellId
+    local spellAPI = C_Spell
+    local isFood = isFoodBuff(aura.name) or (spell and isFoodBuff(read(spellAPI and spellAPI.GetSpellName, spell)))
+    if not isFood then return 0 end
+    local tooltip
+    if api then
+        if number(aura.auraInstanceID) then
+            tooltip = read(api.GetUnitAuraByAuraInstanceID, "player", aura.auraInstanceID)
+        end
+        tooltip = tooltip or read(api.GetUnitAura, "player", index, "HELPFUL")
+    end
+    local lines = type(tooltip) == "table" and tooltip.lines
+    if type(lines) == "table" and not (issecretvalue and issecretvalue(lines)) then
+        for _, line in ipairs(lines) do
+            local amount = foodBonus(line.leftText) or foodBonus(line.rightText)
+            if amount then return amount end
+        end
+    end
+    if not spell then return 0 end
+    local description = read(spellAPI and spellAPI.GetSpellDescription, spell) or read(GetSpellDescription, spell)
+    return foodBonus(description) or 0
+end
+
 function Q.ReadFishingBonusSources(lureActive, knownLure)
     local rod, lure, food, gear = 0, 0, 0, 0
     local api = C_TooltipInfo
@@ -110,14 +154,11 @@ function Q.ReadFishingBonusSources(lureActive, knownLure)
             end
         end
     end
-    if api and api.GetUnitAura and C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         for index = 1, 40 do
             local aura = read(C_UnitAuras.GetAuraDataByIndex, "player", index, "HELPFUL")
-            if not aura then break end
-            local name = displayName(aura.name)
-            if name and (name == (_G.WELL_FED or "Well Fed") or name:lower() == "captain rumsey's lager") then
-                food = food + tooltipBonus(read(api.GetUnitAura, "player", index, "HELPFUL"))
-            end
+            if type(aura) ~= "table" then break end
+            food = food + readFoodBonus(aura, index, api)
         end
     end
     if lureActive and lure == 0 then lure = knownLure or 0 end

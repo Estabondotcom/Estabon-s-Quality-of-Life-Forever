@@ -433,7 +433,7 @@ function L:TrackContainerUse(bag, slot)
         or (AuctionFrame and AuctionFrame:IsShown()) then return end
     local info = C_Container.GetContainerItemInfo(bag, slot)
     local id = info and info.itemID
-    if not id or info.hasLoot ~= true then return end
+    if not Q.modules.containers:IsContainer(info) then return end
     local pattern = "|Hitem:" .. id .. "[:|]"
     local tracked
     for link in pairs(self.items) do

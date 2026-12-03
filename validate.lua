@@ -1032,3 +1032,121 @@ for _, widget in ipairs(frames) do
 end
 assert(foundBox and foundPreview)
 print("Fishing box preview and rod, lure, food and gear bonuses passed.")
+
+opener:Apply(false)
+opener:Apply(true)
+delayed, opened = {}, {}
+local previousChannel, previousFishing = UnitChannelInfo, fish.active
+local previousLootFrame = LootFrame
+local lootVisible, channeling = true, true
+fish.active = true
+UnitChannelInfo = function() return channeling and "Fishing" or nil end
+LootFrame = { IsShown = function() return lootVisible end }
+local bigMouthClam = "|cffffffff|Hitem:7973|h[Big-mouth Clam]|h|r"
+send("CHAT_MSG_LOOT", "You receive loot: " .. bigMouthClam .. "x1.")
+send("BAG_UPDATE", 0)
+send("LOOT_CLOSED")
+assert(#delayed == 1 and #opened == 0)
+now = delayed[1].at
+delayed[1].callback()
+assert(#opened == 0 and #delayed == 2)
+lootVisible, channeling = false, false
+bags[1] = { itemID = 7973, hyperlink = bigMouthClam, stackCount = 1 }
+assert(opener:IsContainer(bags[1]))
+now = delayed[2].at
+delayed[2].callback()
+assert(#opened == 1 and opened[1] == 1)
+bags[1], LootFrame = nil, previousLootFrame
+UnitChannelInfo, fish.active = previousChannel, previousFishing
+send("BAG_UPDATE_DELAYED")
+assert(not opener.pending)
+print("First caught clam opens between casts even before its loot flag is available.")
+
+opener:Apply(false)
+opener:Apply(true)
+delayed, opened = {}, {}
+LootFrame = { IsShown = function() return true end }
+local slots = { 1, 1 }
+GetNumLootItems = function() return #slots end
+GetLootSlotType = function(slot) return slots[slot] end
+send("LOOT_OPENED", true)
+bags[1] = { itemID = 7973, hyperlink = bigMouthClam, stackCount = 1 }
+slots[1] = 0
+send("LOOT_SLOT_CLEARED", 1)
+now = delayed[1].at
+delayed[1].callback()
+assert(#opened == 0)
+slots[2] = 0
+send("LOOT_SLOT_CLEARED", 2)
+now = delayed[2].at
+delayed[2].callback()
+assert(#opened == 1 and opened[1] == 1)
+print("A clam in mixed loot waits for the final slot, then opens with the empty loot window still visible.")
+
+opener:Apply(false)
+opener:Apply(true)
+delayed, opened = {}, {}
+EllesmereUIDB = { quickLoot = true }
+IsShiftKeyDown = function() return false end
+slots[1], slots[2] = 1, 1
+send("LOOT_READY")
+assert(#delayed == 1)
+slots[1], slots[2] = 0, 0
+send("LOOT_CLOSED")
+now = delayed[2].at
+delayed[2].callback()
+assert(#opened == 0)
+now = delayed[1].at
+delayed[1].callback()
+assert(#opened == 1 and opened[1] == 1)
+print("Quick Loot finishes queued pickups before the new clam opens.")
+
+local foodAuras = {
+    { name = "Well Fed: Redgill", auraInstanceID = 42, spellId = 7 },
+    { name = "Unrelated fishing buff", auraInstanceID = 43, spellId = 8 },
+}
+C_UnitAuras.GetAuraDataByIndex = function(_, index) return foodAuras[index] end
+C_TooltipInfo.GetUnitAuraByAuraInstanceID = function(_, id)
+    assert(id == 42)
+    return { lines = { { rightText = "Fishing skill increased by 10." } } }
+end
+assert(select(3, Q.ReadFishingBonusSources(false)) == 10)
+C_TooltipInfo.GetUnitAura, C_TooltipInfo.GetUnitAuraByAuraInstanceID = nil, nil
+C_Spell = C_Spell or {}
+C_Spell.GetSpellDescription = function(id)
+    assert(id == 7)
+    return "Grants 10 Fishing Skill."
+end
+assert(select(3, Q.ReadFishingBonusSources(false)) == 10)
+table.remove(foodAuras, 1)
+assert(select(3, Q.ReadFishingBonusSources(false)) == 0)
+print("Well Fed fishing bonuses use aura tooltip or spell description and clear when the food buff expires.")
+
+opener:Apply(false)
+opener:Apply(true)
+delayed, opened = {}, {}
+LootFrame = { IsShown = function() return false end }
+slots[1] = 1
+send("LOOT_OPENED")
+opener:Next()
+assert(#opened == 0)
+now = now + 3.1
+C_Container.UseContainerItem = function()
+    opened[#opened + 1] = true
+    error("mock transient bag error")
+end
+opener:Next()
+assert(opener.pending and #opened == 1)
+now = delayed[1].at
+delayed[1].callback()
+assert(not opener.pending and opener.retries["0:1"])
+for i = 2, 7 do
+    now = delayed[i].at
+    delayed[i].callback()
+end
+assert(#opened == 4 and not opener.pending and #delayed == 7)
+now = now + 31
+C_Container.UseContainerItem = function() opened[#opened + 1] = true end
+send("BAG_UPDATE_DELAYED")
+assert(#opened == 5 and opener.pending)
+print("Opener recovers from hidden stale loot, API errors, and exhausted retries.")
