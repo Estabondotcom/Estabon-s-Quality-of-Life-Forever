@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.52
+
+- Synchronized incoming and existing loot feed rows so they slide together at the same speed.
+
 ## 0.3.51
 
 - Added a dedicated Fishing Mode Box appearance section with a matching live preview.
