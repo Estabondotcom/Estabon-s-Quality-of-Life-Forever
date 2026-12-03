@@ -307,17 +307,32 @@ local function style(key, appearance, minHeight, prefix)
     minHeight = minHeight or m.minHeight or (key == "fishing" and 96 or 20)
     local maxHeight = m.maxHeight or 620
     prefix = prefix or ""
-    local sample = add(CreateFrame("Frame", nil, content, "BackdropTemplate"), 5)
-    sample:SetSize(432, 68)
-    sample:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-    local sampleText = Q.Text(sample)
-    sampleText:SetPoint("CENTER")
-    y = y + 76
-    local function preview()
-        sample:SetAlpha(c.opacity or 1)
-        Q.Background(sample, c)
-        Q.Font(sampleText, c)
-        sampleText:SetText(("Aa Bb Cc 123   •   %d pt"):format(c.fontSize or 13))
+    local preview
+    if key == "fishing" then
+        label("Fishing mode box preview")
+        local holder = add(CreateFrame("Frame", nil, content), 5)
+        holder:SetSize(432, 175)
+        local sample = CreateFrame("Frame", nil, holder, "BackdropTemplate")
+        sample:SetPoint("CENTER")
+        m:BuildBox(sample)
+        y = y + 183
+        preview = function()
+            m:PreviewBox(sample, c)
+            sample:SetScale(math.min(1, 432 / sample:GetWidth(), 175 / sample:GetHeight()))
+        end
+    else
+        local sample = add(CreateFrame("Frame", nil, content, "BackdropTemplate"), 5)
+        sample:SetSize(432, 68)
+        sample:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+        local sampleText = Q.Text(sample)
+        sampleText:SetPoint("CENTER")
+        y = y + 76
+        preview = function()
+            sample:SetAlpha(c.opacity or 1)
+            Q.Background(sample, c)
+            Q.Font(sampleText, c)
+            sampleText:SetText(("Aa Bb Cc 123   •   %d pt"):format(c.fontSize or 13))
+        end
     end
     local function apply() preview() m:Apply(Q.Enabled(key)) end
     local function adjust(field)
@@ -577,7 +592,8 @@ function views.fishing()
     label("Empty return slots restore what you had equipped.")
     local character = Q.character
     edit("Additional gear (slot=ID)", character.fishingLoadout, function(value) character.fishingLoadout = value end)
-    style("fishing")
+    section("Fishing Mode Box Appearance")
+    style("fishing", cfg, nil, "Box ")
 end
 
 local gatherCategory = "herb"

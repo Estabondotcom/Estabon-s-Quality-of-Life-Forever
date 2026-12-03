@@ -1007,3 +1007,24 @@ xpConfig.height = 4
 experience:Apply(true)
 assert(xpConfig.height == 10 and experience.frame.height == 10)
 print("Saved XP bar heights are clamped to the supported range.")
+
+equipped[16], equipped[17] = 6256, 101
+C_TooltipInfo.GetInventoryItem = function(_, slot)
+    if slot == 16 then return { lines = { { leftText = "Fishing +20" }, { leftText = "Fishing Lure (+75 Fishing Skill) (8 mins)" } } } end
+    if slot == 17 then return { lines = { { leftText = "Equip: Increases your Fishing skill by 5." } } } end
+end
+C_UnitAuras = { GetAuraDataByIndex = function(_, index) if index == 1 then return { name = "Well Fed" } end end }
+C_TooltipInfo.GetUnitAura = function() return { lines = { { leftText = "Increases Fishing skill by 10." } } } end
+local rod, lure, food, gear = Q.ReadFishingBonusSources(true)
+assert(rod == 20 and lure == 75 and food == 10 and gear == 5)
+assert(select(2, Q.ReadFishingBonusSources(false)) == 0)
+click("Fishing")
+local foundBox, foundPreview
+for _, widget in ipairs(frames) do
+    if widget.text == "Fishing Mode Box Appearance" then foundBox = true end
+    if widget.fishingText and widget ~= fish.frame then
+        foundPreview = widget.fishingText.text:find("Rod +20", 1, true) and widget.fishingText.text:find("Food +10", 1, true)
+    end
+end
+assert(foundBox and foundPreview)
+print("Fishing box preview and rod, lure, food and gear bonuses passed.")
