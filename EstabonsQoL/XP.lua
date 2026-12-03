@@ -1,5 +1,5 @@
 local _, Q = ...
-local X = {}
+local X = { minHeight = 10, maxHeight = 40 }
 Q.Register("xp", "Experience bar", { width = 440, height = 31, rate = true, eta = true, kills = true, sources = true, rested = true,
     barR = .26, barG = .56, barB = .88, texture = "Interface\\TARGETINGFRAME\\UI-StatusBar" }, X)
 
@@ -116,6 +116,7 @@ function X:Apply(enabled)
         self.disabledRunning = true
     end
     local cfg = Q.Config("xp")
+    cfg.height = math.max(self.minHeight, math.min(self.maxHeight, tonumber(cfg.height) or self.defaults.height))
     Q.Style(self.frame, "xp", 440, 31, -65)
     self.frame:EnableMouse(true)
     if self.frame.SetPassThroughButtons then

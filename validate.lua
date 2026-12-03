@@ -675,10 +675,14 @@ local positionAfter = currentRow.motion.points[#currentRow.motion.points][5]
 assert(positionAfter > positionBefore and positionAfter - positionBefore < 1)
 assert(#loot.feedEntries == 2 and #loot.feedQueue == 1)
 assert(oldest.offset == 0 and oldest.target > 0)
-assert(loot.feedEntries[2].link == longLink and loot.feedEntries[2].offset < 0)
+local incoming = loot.feedEntries[2]
+assert(incoming.link == longLink and incoming.offset < 0)
+local initialGap = oldest.offset - incoming.offset
+assert(initialGap == oldest.target)
 now = now + .23
 loot:UpdateFeed()
 assert(math.abs(oldest.offset - oldest.target * .5) < .001)
+assert(math.abs(oldest.offset - incoming.offset - initialGap) < .001)
 now = now + .30
 loot:UpdateFeed()
 assert(#loot.feedEntries == 3 and #loot.feedQueue == 0 and loot.feedEntries[3].copper == 500)
@@ -972,3 +976,59 @@ lootStyle.width, lootStyle.height, lootStyle.opacity = savedWidth, savedHeight, 
 lootStyle.feedAppearance = originalFeedAppearance
 loot:Apply(true)
 print("Legacy loot styling migrates and both windows keep independent dimensions and opacity.")
+
+local opener = Q.modules.containers
+local delayed, opened = {}, {}
+C_Timer.After = function(delay, callback) delayed[#delayed + 1] = { at = now + delay, callback = callback } end
+C_Container.UseContainerItem = function(bag, slot)
+    assert(bag == 0)
+    opened[#opened + 1] = slot
+end
+bags[1] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+bags[2] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+opener:Apply(true)
+opener:Next()
+assert(#opened == 1 and opened[1] == 1)
+now = now + .65
+delayed[2].callback()
+assert(#opened == 2 and opened[2] == 2)
+bags[2] = nil
+send("BAG_UPDATE_DELAYED")
+assert(not opener.pending and #opened == 2)
+now = now + 1
+delayed[#delayed].callback()
+assert(#opened == 3 and opened[3] == 1)
+bags[1] = nil
+send("BAG_UPDATE_DELAYED")
+assert(not opener.pending and not next(opener.retries))
+print("Container retries are per slot and confirmed opens advance on bag updates.")
+
+local xpConfig = Q.Config("xp")
+xpConfig.height = 200
+experience:Apply(true)
+assert(xpConfig.height == 40 and experience.frame.height == 40)
+xpConfig.height = 4
+experience:Apply(true)
+assert(xpConfig.height == 10 and experience.frame.height == 10)
+print("Saved XP bar heights are clamped to the supported range.")
+
+equipped[16], equipped[17] = 6256, 101
+C_TooltipInfo.GetInventoryItem = function(_, slot)
+    if slot == 16 then return { lines = { { leftText = "Fishing +20" }, { leftText = "Fishing Lure (+75 Fishing Skill) (8 mins)" } } } end
+    if slot == 17 then return { lines = { { leftText = "Equip: Increases your Fishing skill by 5." } } } end
+end
+C_UnitAuras = { GetAuraDataByIndex = function(_, index) if index == 1 then return { name = "Well Fed" } end end }
+C_TooltipInfo.GetUnitAura = function() return { lines = { { leftText = "Increases Fishing skill by 10." } } } end
+local rod, lure, food, gear = Q.ReadFishingBonusSources(true)
+assert(rod == 20 and lure == 75 and food == 10 and gear == 5)
+assert(select(2, Q.ReadFishingBonusSources(false)) == 0)
+click("Fishing")
+local foundBox, foundPreview
+for _, widget in ipairs(frames) do
+    if widget.text == "Fishing Mode Box Appearance" then foundBox = true end
+    if widget.fishingText and widget ~= fish.frame then
+        foundPreview = widget.fishingText.text:find("Rod +20", 1, true) and widget.fishingText.text:find("Food +10", 1, true)
+    end
+end
+assert(foundBox and foundPreview)
+print("Fishing box preview and rod, lure, food and gear bonuses passed.")
