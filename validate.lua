@@ -675,10 +675,14 @@ local positionAfter = currentRow.motion.points[#currentRow.motion.points][5]
 assert(positionAfter > positionBefore and positionAfter - positionBefore < 1)
 assert(#loot.feedEntries == 2 and #loot.feedQueue == 1)
 assert(oldest.offset == 0 and oldest.target > 0)
-assert(loot.feedEntries[2].link == longLink and loot.feedEntries[2].offset < 0)
+local incoming = loot.feedEntries[2]
+assert(incoming.link == longLink and incoming.offset < 0)
+local initialGap = oldest.offset - incoming.offset
+assert(initialGap == oldest.target)
 now = now + .23
 loot:UpdateFeed()
 assert(math.abs(oldest.offset - oldest.target * .5) < .001)
+assert(math.abs(oldest.offset - incoming.offset - initialGap) < .001)
 now = now + .30
 loot:UpdateFeed()
 assert(#loot.feedEntries == 3 and #loot.feedQueue == 0 and loot.feedEntries[3].copper == 500)
