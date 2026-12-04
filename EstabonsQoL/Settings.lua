@@ -368,6 +368,18 @@ local function style(key, appearance, minHeight, prefix)
     preview()
 end
 
+local function section(text)
+    if y > 0 then y = y + 11 end
+    local heading = add(Q.Text(content, "GameFontHighlightLarge"), 5)
+    heading:SetText(text)
+    heading:SetTextColor(unpack(Q.Theme.accent))
+    y = y + 25
+    local rule = add(content:CreateTexture(nil, "ARTWORK"), 5)
+    rule:SetSize(432, 1)
+    rule:SetColorTexture(unpack(Q.Theme.border))
+    y = y + 10
+end
+
 local views = {}
 function views.general()
     for _, m in ipairs(Q.order) do
@@ -379,10 +391,39 @@ function views.general()
         Q.RefreshMinimapButton()
     end)
     check("Unlock movable frames", Q.unlocked, function(value) Q.unlocked = value Q.Apply() end)
-    label("Active profile · " .. Q.character.profile)
-    local other = Q.character.profile == "account" and "character" or "account"
-    button("Switch to " .. other .. " profile", function() Q.Profile(other) render() end)
-    button("Copy to " .. other .. " profile and switch", function() Q.Profile(other, true) render() end)
+    section("Profiles")
+    local name = Q.ProfileName()
+    label("Active profile · " .. name .. (Q.character.loadedProfile and " (local copy)" or ""))
+    if Q.character.loadedProfile then
+        button("Use " .. Q.characterName .. "’s profile", function() Q.UseCharacterProfile() render() end)
+    end
+    local names = {}
+    for sharedName in pairs(ForeverQoLDB.sharedProfiles) do names[#names + 1] = sharedName end
+    table.sort(names)
+    if #names > 0 then
+        local dropdown = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 5)
+        dropdown:SetWidth(245)
+        dropdown:SetDefaultText("Load shared profile")
+        dropdown:SetupMenu(function(_, menu)
+            for _, sharedName in ipairs(names) do
+                menu:CreateButton(sharedName, function() Q.LoadSharedProfile(sharedName) render() end)
+            end
+        end)
+        y = y + 32
+    end
+    label("Save the current settings for any character to load.")
+    local profileName = add(inputBox(), 5)
+    profileName:SetSize(245, 24)
+    local function saveProfile()
+        if Q.SaveSharedProfile(profileName:GetText()) then
+            profileName:ClearFocus()
+            render()
+        end
+    end
+    profileName:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    profileName:SetScript("OnEnterPressed", saveProfile)
+    add(Q.Button(content, "Save shared profile", 165, saveProfile), 255)
+    y = y + 32
     button("Restore active profile defaults", function()
         if not window.confirmReset then window.confirmReset = true Q.Notify("click again to restore profile defaults.") return end
         window.confirmReset = nil
@@ -390,18 +431,6 @@ function views.general()
         render()
     end)
     button("Reset both sessions", function() Q.modules.loot:Reset() Q.modules.xp:Reset() end)
-end
-
-local function section(text)
-    if y > 0 then y = y + 11 end
-    local heading = add(Q.Text(content, "GameFontHighlightLarge"), 5)
-    heading:SetText(text)
-    heading:SetTextColor(unpack(Q.Theme.accent))
-    y = y + 25
-    local rule = add(content:CreateTexture(nil, "ARTWORK"), 5)
-    rule:SetSize(432, 1)
-    rule:SetColorTexture(unpack(Q.Theme.border))
-    y = y + 10
 end
 
 function views.loot()
@@ -855,4 +884,9 @@ end
 
 SLASH_FOREVERQOL1 = "/eqol"
 SLASH_FOREVERQOL2 = "/fqol"
-SlashCmdList.FOREVERQOL = function() Q.OpenSettings() end
+SlashCmdList.FOREVERQOL = function(message)
+    local command = strtrim(message or ""):lower()
+    if command == "containers debug" then Q.modules.containers:ShowDebug()
+    elseif command == "containers test" then Q.modules.containers:ArmGamepadTest()
+    else Q.OpenSettings() end
+end

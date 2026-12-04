@@ -173,7 +173,9 @@ Q.modules.fishing:Toggle()
 assert(Q.modules.fishing.active and Q.character.fishingAudio)
 Q.modules.fishing:Toggle()
 assert(not Q.modules.fishing.active and not Q.character.fishingAudio)
-Q.Profile("account", true)
+assert(Q.SaveSharedProfile("Test preset"))
+Q.LoadSharedProfile("Test preset")
+Q.UseCharacterProfile()
 assert(Q.Config("xp").width == 440)
 Q.modules.loot:Reset()
 Q.modules.xp:Reset()
@@ -1150,3 +1152,73 @@ C_Container.UseContainerItem = function() opened[#opened + 1] = true end
 send("BAG_UPDATE_DELAYED")
 assert(#opened == 5 and opener.pending)
 print("Opener recovers from hidden stale loot, API errors, and exhausted retries.")
+
+local function loginProfile(characterName)
+    local originalUnitName = UnitName
+    UnitName = function() return characterName end
+    local namespace = { RefreshMinimapButton = noop, OpenSettings = noop }
+    local firstFrame = #frames + 1
+    assert(loadfile(folder .. "Core.lua"))(project, namespace)
+    frames[firstFrame].scripts.OnEvent(frames[firstFrame], "PLAYER_LOGIN")
+    UnitName = originalUnitName
+    return namespace
+end
+
+local database = ForeverQoLDB
+ForeverQoLDB = {
+    account = { loot = { width = 480, feedAppearance = { width = 300 } } },
+    characters = {
+        ["Main-Mock Forever"] = { enabled = {}, settings = { loot = { width = 400 } }, profile = "account" },
+    },
+}
+local main = loginProfile("Main")
+local alt = loginProfile("Alt")
+assert(main.ProfileName() == "Account" and main.profile.loot.width == 480)
+assert(alt.ProfileName() == "Alt" and next(alt.profile) == nil)
+main.UseCharacterProfile()
+assert(main.ProfileName() == "Main" and main.profile.loot.width == 400)
+assert(main.SaveSharedProfile("Farming"))
+alt.LoadSharedProfile("Farming")
+assert(alt.ProfileName() == "Farming" and alt.profile.loot.width == 400)
+alt.profile.loot.width = 330
+assert(main.profile.loot.width == 400 and ForeverQoLDB.sharedProfiles.Farming.loot.width == 400)
+assert(loginProfile("Alt").profile.loot.width == 330)
+alt.UseCharacterProfile()
+assert(alt.ProfileName() == "Alt" and next(alt.profile) == nil)
+alt.LoadSharedProfile("Account")
+alt.profile.loot.feedAppearance.width = 290
+assert(ForeverQoLDB.sharedProfiles.Account.loot.feedAppearance.width == 300)
+ForeverQoLDB = database
+print("Named character defaults, migration, cross-character presets, and independent copies passed.")
+
+send("UI_ERROR_MESSAGE", 12, "Mock loot error")
+send("ADDON_ACTION_FORBIDDEN", "EstabonsQoL", "UseContainerItem()")
+local debugLines, originalPrint = {}, print
+print = function(line) debugLines[#debugLines + 1] = line end
+SlashCmdList.FOREVERQOL("containers debug")
+print = originalPrint
+local report = table.concat(debugLines, "\n")
+assert(report:find("UseContainerItem 0:1", 1, true))
+assert(report:find("UI_ERROR_MESSAGE Mock loot error", 1, true))
+assert(report:find("ADDON_ACTION_FORBIDDEN UseContainerItem()", 1, true))
+assert(report:find("Bag 0 slot 1", 1, true))
+assert(#debugLines < 50)
+print("Container diagnostic command reports recent attempts, client errors, and bag slots.")
+
+opener:Apply(false)
+opener:Apply(true)
+delayed, opened = {}, {}
+InputUtil = { IsGamepadUIEnabled = function() return true end }
+opener:Next()
+assert(#opened == 0)
+SlashCmdList.FOREVERQOL("containers test")
+assert(opener.gamepadTest and #delayed == 1)
+now = delayed[1].at
+delayed[1].callback()
+assert(#opened == 1 and not opener.gamepadTest)
+now = delayed[2].at
+delayed[2].callback()
+now = now + 30
+opener:Next()
+assert(#opened == 1)
+print("Gamepad diagnostics allow exactly one armed container attempt.")

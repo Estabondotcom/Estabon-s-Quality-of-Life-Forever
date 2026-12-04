@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.61
+
+### Changes since v0.3.58
+
+- **Character profiles:** Each character starts with a profile named after them. Save named presets in **General → Profiles** and load them on any character as independent copies. Existing Account settings carry over as a shared preset.
+- **Auto Containers diagnostics:** Run `/eqol containers debug` to see recent bag scans, reasons the opener waited, and errors around an open attempt.
+- **Gamepad UI test:** Run `/eqol containers test` to allow a single eligible container-opening attempt in Gamepad UI and inspect the result in the diagnostics.
+
+## 0.3.59
+
+- Added named character profiles and account-wide shared presets that characters can load as independent copies.
+
 ## 0.3.58
 
 ### Changes since v0.3.52

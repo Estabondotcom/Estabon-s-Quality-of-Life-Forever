@@ -2,6 +2,10 @@
 
 Estabon's Quality of Life is a standalone quality-of-life addon for World of Warcraft: Forever. This is a development build for interface 16001 and the Forever client game type.
 
+## Profiles
+
+Each character starts with a profile named after them. In **General → Profiles**, save your current settings under a new shared name, then use **Load shared profile** on any character to load a local copy. Switch back to your character’s profile to return to their original settings. Existing Account settings are available as the **Account** preset when they contain saved settings.
+
 ## Installation
 
 1. Extract the ZIP into the Forever client's `Interface/AddOns` directory. The result should be `Interface/AddOns/EstabonsQoL/EstabonsQoL.toc`.

@@ -11,7 +11,7 @@
 | Radial | FlareUI `Modules/RadialMenu.lua` was adapted. The bundled wheel textures were generated from geometric shapes and gradients. A small event and profile adapter replaces its AceEvent and shared UI dependencies. Frame and macro entry points keep their original names for compatibility. The settings page edits the original engine's action schema. |
 | Containers | FlareUI `Modules/Bags.lua` supplies the MIT opener pattern and activity checks. ClamPulpFan identifies five clam item IDs. Additional categories rely on the `hasLoot` flag and item names. |
 | Macro Maker | MacroMakerForever `Food.lua` demonstrates tooltip-based recovery ranking and character macro updates. The new module uses independent presets and detects user edits before updating. |
-| Settings | FlareUI's profile and settings layout served as reference. The addon uses its own sidebar and an account profile plus a character profile. |
+| Settings | FlareUI's profile and settings layout served as reference. The addon uses its own sidebar and named character profiles and shared presets. |
 
 ## Load order and state
 
@@ -23,4 +23,4 @@ Loot registers localized item and money chat events and item cache events. XP li
 
 No bundled libraries or reference addon installations are required. Namespaced globals reduce collisions, but overrides can still compete for the same key. The native Interact override, radial binding collisions, client security, effective skill modifiers, and the availability of the protected macro action paths require the Forever client. Fishing thresholds come from the Forever Fishing guide in `JournalReferenceData.lua`. The implementation maps guide values to client map IDs, applies documented subzone exceptions, and leaves uncovered water areas unspecified. The guide values have not been independently checked against the server. The provisional SFX setting needs splash testing. The code does not promise isolation between sounds sharing a client mixer channel.
 
-Known gaps also include in-game controller glyph verification, localization of food and container recognition, and profile import/export. Account versus character profile copying covers settings and bindings. First-run module selections and fishing gear remain character-specific.
+Known gaps also include in-game controller glyph verification, localization of food and container recognition, and profile import/export. Shared presets copy settings and bindings. First-run module selections and fishing gear remain character-specific.

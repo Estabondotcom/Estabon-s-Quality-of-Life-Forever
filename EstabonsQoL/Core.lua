@@ -46,24 +46,53 @@ function Q.Apply()
     if Q.RefreshReloadNotice then Q.RefreshReloadNotice() end
 end
 
-function Q.Profile(mode, copyCurrent)
-    local root = ForeverQoLDB
-    local previous = Q.profile
-    Q.character.profile = mode
-    if mode == "account" then
-        if copyCurrent then root.account = copy(previous) end
-        Q.profile = root.account
-    else
-        if copyCurrent then Q.character.settings = copy(previous) end
-        Q.profile = Q.character.settings
-    end
+local function applyProfile()
+    local loaded = Q.character.loadedProfile
+    Q.profile = loaded and loaded.settings or Q.character.settings
     Q.Apply()
 end
 
+function Q.ProfileName()
+    local loaded = Q.character.loadedProfile
+    return loaded and loaded.name or Q.characterName
+end
+
+function Q.UseCharacterProfile()
+    Q.character.loadedProfile = nil
+    applyProfile()
+end
+
+function Q.SaveSharedProfile(name)
+    name = name:match("^%s*(.-)%s*$")
+    if name == "" or #name > 48 or name:find("[%c|]") then
+        Q.Notify("enter a valid shared profile name up to 48 bytes.")
+        return false
+    end
+    local profiles = ForeverQoLDB.sharedProfiles
+    for existing in pairs(profiles) do
+        if existing:lower() == name:lower() then
+            Q.Notify("a shared profile with that name already exists.")
+            return false
+        end
+    end
+    profiles[name] = copy(Q.profile)
+    return true
+end
+
+function Q.LoadSharedProfile(name)
+    local settings = ForeverQoLDB.sharedProfiles[name]
+    if not settings then return end
+    Q.character.loadedProfile = { name = name, settings = copy(settings) }
+    applyProfile()
+end
+
 function Q.ResetProfile()
-    if Q.character.profile == "account" then ForeverQoLDB.account = {}
-    else Q.character.settings = {} end
-    Q.Profile(Q.character.profile)
+    if Q.character.loadedProfile then
+        Q.character.loadedProfile.settings = {}
+    else
+        Q.character.settings = {}
+    end
+    applyProfile()
 end
 
 function Q.Listen(frame, ...)
@@ -231,11 +260,24 @@ events:SetScript("OnEvent", function()
     initialized = true
     ForeverQoLDB = ForeverQoLDB or {}
     local root = ForeverQoLDB
-    root.account, root.characters = root.account or {}, root.characters or {}
-    local key = UnitName("player") .. "-" .. GetRealmName()
-    root.characters[key] = root.characters[key] or { enabled = {}, settings = {}, profile = "character" }
+    root.characters = root.characters or {}
+    if not root.sharedProfiles then
+        root.sharedProfiles = {}
+        if root.account and next(root.account) then root.sharedProfiles.Account = copy(root.account) end
+    end
+    Q.characterName = UnitName("player")
+    local key = Q.characterName .. "-" .. GetRealmName()
+    root.characters[key] = root.characters[key] or { enabled = {}, settings = {} }
     Q.character = root.characters[key]
-    Q.Profile(Q.character.profile)
+    if Q.character.profile == "account" and root.account then
+        if next(Q.character.settings) then
+            Q.character.loadedProfile = { name = "Account", settings = copy(root.account) }
+        else
+            Q.character.settings = copy(root.account)
+        end
+    end
+    Q.character.profile = nil
+    applyProfile()
     Q.RefreshMinimapButton()
     if not Q.character.setup then Q.OpenSettings(true) end
 end)
