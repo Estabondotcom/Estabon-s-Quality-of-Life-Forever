@@ -955,6 +955,5 @@ SLASH_FOREVERQOL2 = "/fqol"
 SlashCmdList.FOREVERQOL = function(message)
     local command = strtrim(message or ""):lower()
     if command == "containers debug" then Q.modules.containers:ShowDebug()
-    elseif command == "containers test" then Q.modules.containers:ArmGamepadTest()
     else Q.OpenSettings() end
 end

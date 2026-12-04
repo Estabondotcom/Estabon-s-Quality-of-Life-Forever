@@ -1245,16 +1245,18 @@ opener:Apply(false)
 opener:Apply(true)
 delayed, opened = {}, {}
 InputUtil = { IsGamepadUIEnabled = function() return true end }
-opener:Next()
-assert(#opened == 0)
-SlashCmdList.FOREVERQOL("containers test")
-assert(opener.gamepadTest and #delayed == 1)
-now = delayed[1].at
-delayed[1].callback()
-assert(#opened == 1 and not opener.gamepadTest)
-now = delayed[2].at
-delayed[2].callback()
-now = now + 30
-opener:Next()
-assert(#opened == 1)
-print("Gamepad diagnostics allow exactly one armed container attempt.")
+C_Container.UseContainerItem = function(bag, slot)
+    assert(bag == 0)
+    opened[#opened + 1] = slot
+end
+bags[1] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+bags[2] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+send("BAG_UPDATE_DELAYED")
+assert(#opened == 1 and opened[1] == 1)
+bags[1] = nil
+send("BAG_UPDATE_DELAYED")
+assert(#opened == 2 and opened[2] == 2)
+bags[2] = nil
+send("BAG_UPDATE_DELAYED")
+assert(not opener.pending)
+print("Auto Containers opens consecutive clams in Gamepad UI without a test command.")

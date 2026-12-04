@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.65
+
+- Auto Containers opens eligible containers while Gamepad UI is active.
+
 ## 0.3.64
 
 - Auto Containers can open newly looted containers during an active fishing cast.

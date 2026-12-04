@@ -53,26 +53,10 @@ local function lootStillAvailable()
     return false
 end
 
-local function gamepadUI()
-    return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
-end
-
-function A:ArmGamepadTest()
-    if not Q.Enabled("containers") then
-        Q.Notify("enable Automatic containers to run the test.")
-        return
-    end
-    self.gamepadTest = true
-    record("Gamepad UI test armed")
-    Q.Notify("Gamepad UI test armed for one eligible container.")
-    if gamepadUI() then self:ScanAfterLoot() end
-end
-
 -- Adapted from FlareUI Bags.AutoOpen, MIT, copyright 2026 Malkkav.
-local function blocked(inGamepadUI)
+local function blocked()
     if InCombatLockdown() then return "combat" end
     if UnitIsDeadOrGhost("player") then return "player dead" end
-    if inGamepadUI and not A.gamepadTest then return "Gamepad UI" end
     if UnitCastingInfo("player") then return "player casting" end
     local channel = UnitChannelInfo("player")
     if channel and not Q.modules.fishing:IsFishingChannel(channel) then return "player channeling" end
@@ -112,8 +96,7 @@ function A:Next()
         record("bag changed after open at " .. pending.key)
         self.retries[pending.key], self.pending = nil, nil
     end
-    local inGamepadUI = gamepadUI()
-    local reason = blocked(inGamepadUI)
+    local reason = blocked()
     if reason then record("blocked: " .. reason) return end
     record("scanning bags")
 
@@ -158,10 +141,6 @@ function A:Next()
             end
             self:Next()
         end)
-        if inGamepadUI then
-            self.gamepadTest = nil
-            record("Gamepad UI single attempt " .. key)
-        end
         record("UseContainerItem " .. key)
         self.lastOpenAt = GetTime()
         local ok, err = pcall(C_Container.UseContainerItem, bag, slot)
@@ -254,6 +233,5 @@ function A:Apply(enabled)
     else
         self.pending, self.retryAt, self.lootScan, self.lootOpenedAt, self.quickLootUntil = nil, nil, nil, nil, nil
         self.retries = {}
-        self.gamepadTest = nil
     end
 end
