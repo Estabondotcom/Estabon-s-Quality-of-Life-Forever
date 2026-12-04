@@ -115,8 +115,17 @@ local function iconButton(parent, size)
     return button
 end
 
-function Q.CreateRadialEditor(parent, engine, id, cfg)
-    local data = engine:GetRadial(id)
+function Q.CreateRadialEditor(parent, engine, id, cfg, onDraftChange)
+    local original = engine:GetRadial(id)
+    local data = original
+    if onDraftChange then
+        data = { name = original.name, buttons = {} }
+        for i, entry in ipairs(original.buttons) do
+            local button = {}
+            for key, value in pairs(entry) do button[key] = value end
+            data.buttons[i] = button
+        end
+    end
     local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     frame:SetSize(432, 498)
     Q.Surface(frame, Q.Theme.inset)
@@ -138,7 +147,7 @@ function Q.CreateRadialEditor(parent, engine, id, cfg)
     local redrawWheel, redrawGrid, loadSource
 
     local function editable()
-        return not InCombatLockdown() and engine:GetRadial(id) == data
+        return not InCombatLockdown() and engine:GetRadial(id) == original
     end
 
     local function describe(entry)
@@ -181,7 +190,8 @@ function Q.CreateRadialEditor(parent, engine, id, cfg)
     current:SetWidth(146)
     current:SetJustifyH("LEFT")
     local function changed()
-        engine:RadialChanged(id)
+        if onDraftChange then onDraftChange(data.buttons)
+        else engine:RadialChanged(id) end
         redrawWheel()
     end
 

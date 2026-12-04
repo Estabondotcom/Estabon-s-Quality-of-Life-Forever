@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.63
+
+- Added a prefilled **Default** radial with Character, Talents, Spellbook, Legacy, Collections, Hearthstone, Quest Log, Guild, Professions, and Group Finder. It starts without a keybind.
+- Editing Default and clicking **Apply** saves a named custom wheel while preserving the built-in wheel.
+- Added a **New Wheel** button and a **Wheel to edit** dropdown. Multiple wheels can be used with separate keybinds.
+
+## 0.3.62
+
+- Added a starter Quick actions radial with nine game panels and a Hearthstone shortcut.
+
 ## 0.3.61
 
 ### Changes since v0.3.58

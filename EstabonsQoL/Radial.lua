@@ -3576,10 +3576,15 @@ function RM:CopyRadial(id, name)
     return copy
 end
 
+function RM:IsStarterRadial(id)
+    local store = GetStore()
+    return store and store.defaultWheelID == id
+end
+
 function RM:RenameRadial(id, name)
     syncDirty = true
     local data = self:GetRadial(id)
-    if not (data and name and name ~= "") then return end
+    if self:IsStarterRadial(id) or not (data and name and name ~= "") then return end
     local old = TagOf(data.name):lower()
     -- (its bar macro's old word too: in a fight the macro can't follow the name)
     for _, pair in ipairs({ { old, TagOf(name):lower() }, { RM.PadWord(data.name), RM.PadWord(name) } }) do
@@ -3597,7 +3602,7 @@ end
 function RM:DeleteRadial(id)
     syncDirty = true
     local store = GetStore()
-    if not (store and store.radials[id]) then return end
+    if self:IsStarterRadial(id) or not (store and store.radials[id]) then return end
     -- its gamepad bar macro goes too (deleting a macro empties its bar slots)
     RM.KeepPadMacros(function()
         store.radials[id] = nil
@@ -4231,6 +4236,34 @@ function RM:ApplyNames()
     if previewID then self:RefreshPreview() else self:LayoutRadial() end
 end
 
+local function ensureStarterRadial()
+    local store = GetStore()
+    if not store or store.defaultWheelID then return end
+    local first = #store.radialOrder == 1 and RM:GetRadial(store.radialOrder[1])
+    local id
+    if first and first.name == "Quick actions" and not next(first.buttons or {})
+        and not first.key and not first.padKey and not first.scope then
+        id = store.radialOrder[1]
+    else
+        id = RM:CreateRadial("Default")
+    end
+    local starter = RM:GetRadial(id)
+    starter.name = "Default"
+    starter.buttons = {
+        { kind = "micromenu", panel = "character" },
+        { kind = "micromenu", panel = "talents" },
+        { kind = "micromenu", panel = "spellbook" },
+        { kind = "micromenu", panel = "legacy" },
+        { kind = "micromenu", panel = "collections" },
+        { kind = "item", id = 6948 },
+        { kind = "micromenu", panel = "quests" },
+        { kind = "micromenu", panel = "guild" },
+        { kind = "micromenu", panel = "professions" },
+        { kind = "micromenu", panel = "groupfinder" },
+    }
+    store.defaultWheelID = id
+end
+
 function RM:Init()
     if self.initialized then return end
     self.initialized = true
@@ -4252,11 +4285,7 @@ function RM:Init()
         if ns.ParsePadCombo(data.key) then data.padKey, data.key = data.padKey or data.key, nil end
     end
     RM.EmoteKit.Upgrade(GetStore())
-    -- first run: one radial, so the library is never empty
-    local store = GetStore()
-    if store and not next(store.radials) then
-        self:CreateRadial("Quick actions")
-    end
+    ensureStarterRadial()
 
     self:LoadActiveRadial()
     self:LayoutRadial()
@@ -4331,7 +4360,8 @@ function Q.modules.radial:Apply(enabled)
     local cfg = Q.Config("radial")
     cfg.store = cfg.store or { keysPerRadial = true }
     ns.db = { profile = { radialmenu = cfg }, global = { radialmenu = cfg.store, characters = {} } }
-    if not RM.initialized then RM:Init() end
+    if RM.initialized then ensureStarterRadial()
+    else RM:Init() end
     RM.MarkDirty()
     RM:ApplyBindings()
     if radial then radial:SetAlpha(cfg.opacity) end

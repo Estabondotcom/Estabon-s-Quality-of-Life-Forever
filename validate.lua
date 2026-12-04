@@ -199,6 +199,38 @@ click("Gathering highlights")
 click("Radial menus")
 local radial = Q.modules.radial.engine
 local data = radial:GetRadial(radial:GetDefaultRadialID())
+assert(data.name == "Default" and #data.buttons == 10)
+assert(data.buttons[1].panel == "character" and data.buttons[6].id == 6948 and data.buttons[10].panel == "groupfinder")
+Q.modules.radial:Apply(true)
+assert(#radial:GetRadialOrder() == 1 and #data.buttons == 10)
+local starterID = radial:GetDefaultRadialID()
+assert(radial:IsStarterRadial(starterID) and not radial:GetRadialKey(starterID))
+radial:RenameRadial(starterID, "Should stay Default")
+radial:DeleteRadial(starterID)
+assert(radial:GetRadial(starterID) == data and data.name == "Default")
+click("Remove slot", true)
+assert(#data.buttons == 10)
+click("Apply", true)
+for _, field in ipairs(frames) do
+    if field.text == "Custom wheel" and field.scripts.OnEnterPressed then
+        field:SetText("Fishing shortcuts")
+        field.scripts.OnEnterPressed(field)
+        break
+    end
+end
+local copyID = radial:GetRadialOrder()[2]
+assert(copyID and radial:GetRadial(copyID).name == "Fishing shortcuts" and #radial:GetRadial(copyID).buttons == 9)
+assert(#data.buttons == 10 and not radial:GetRadialKey(copyID))
+radial:SetRadialKey(starterID, "G")
+radial:SetRadialKey(copyID, "H")
+local testBindings = radial:ResolveKeys()
+assert(testBindings.G == starterID and testBindings.H == copyID)
+radial:SetRadialKey(starterID, "")
+radial:DeleteRadial(copyID)
+click("Radial menus", true)
+print("Default edits save a named copy and both wheels can be bound independently.")
+data.buttons = {} -- Exercise the existing editor flow on an empty wheel.
+
 local editor = Q.CreateRadialEditor(UIParent, radial, radial:GetDefaultRadialID(), Q.Config("radial"))
 for _ = 1, 6 do
     for i = #frames, 1, -1 do

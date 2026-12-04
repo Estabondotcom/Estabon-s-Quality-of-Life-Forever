@@ -680,43 +680,111 @@ function views.macros()
     end
 end
 
+local function validWheelName(value)
+    if value == "" then Q.Notify("enter a name for the wheel.") return false end
+    if value:lower() == "default" then Q.Notify("choose a name other than Default.") return false end
+    return true
+end
+
+local function wheelNameForm(caption, placeholder, save)
+    local field = add(inputBox(), 5)
+    field:SetSize(255, 24)
+    field:Hide()
+    local function submit()
+        if InCombatLockdown() then return end
+        local value = strtrim(field:GetText())
+        if validWheelName(value) then
+            field:ClearFocus()
+            save(value)
+        end
+    end
+    local confirm = add(Q.Button(content, "Save wheel", 145, submit), 265)
+    confirm:Hide()
+    local open = add(Q.Button(content, caption, 245, function(self)
+        if InCombatLockdown() then return end
+        self:Hide()
+        field:SetText(placeholder)
+        field:Show()
+        confirm:Show()
+        field:SetFocus()
+        field:HighlightText()
+    end), 5)
+    field:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+        self:Hide()
+        confirm:Hide()
+        open:Show()
+    end)
+    field:SetScript("OnEnterPressed", submit)
+    y = y + 32
+    return open
+end
+
 local activeRadial
 function views.radial()
     local engine = Q.modules.radial.engine
     if not Q.Enabled("radial") or not engine.initialized then label("Enable radial menus on the General page.") return end
     local id = activeRadial
     if not id or not engine:GetRadial(id) then id = engine:GetDefaultRadialID() end
-    local wheels = {}
-    for _, wheel in ipairs(engine:GetRadialsByName()) do
-        wheels[#wheels + 1] = { wheel, engine:GetRadial(wheel).name }
-    end
+    local wheels = engine:GetRadialsByName()
     if #wheels > 0 then
-        choice("Wheel to edit", id, wheels, function(value) activeRadial = value render() end)
+        add(Q.Text(content), 5, -6):SetText("Wheel to edit")
+        local dropdown = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 180)
+        dropdown:SetWidth(245)
+        dropdown:SetupMenu(function(_, menu)
+            for _, wheel in ipairs(wheels) do
+                menu:CreateRadio(engine:GetRadial(wheel).name, function() return id == wheel end, function()
+                    activeRadial = wheel
+                    C_Timer.After(0, render)
+                end)
+            end
+        end)
+        y = y + 32
     end
-    edit("New wheel name", "", function(value)
-        if value ~= "" and not InCombatLockdown() then activeRadial = engine:CreateRadial(value) render() end
+    wheelNameForm("New Wheel", "New wheel", function(value)
+        activeRadial = engine:CreateRadial(value)
+        render()
     end)
     if not id then return end
     local c = Q.Config("radial")
-    local editor = add(Q.CreateRadialEditor(content, engine, id, c), 5)
+    local starter = engine:IsStarterRadial(id)
+    local editor, draft, applyDraft
+    local function onDraftChange(buttons)
+        draft = buttons
+        applyDraft:SetEnabled(true)
+    end
+    if starter then label("Edit Default, then click Apply to save a named copy.") end
+    editor = add(Q.CreateRadialEditor(content, engine, id, c, starter and onDraftChange or nil), 5)
     y = y + editor:GetHeight() + 10
+    if starter then
+        applyDraft = wheelNameForm("Apply", "Custom wheel", function(value)
+            if not draft then return end
+            activeRadial = engine:CreateRadial(value)
+            engine:GetRadial(activeRadial).buttons = draft
+            engine:RadialChanged(activeRadial)
+            render()
+        end)
+        applyDraft:SetEnabled(false)
+    end
     recordBinding("Keyboard / mouse binding", engine:GetRadialKey(id), false, function(value)
         engine:SetRadialKey(id, value)
     end)
-    local radial = engine:GetRadial(id)
-    edit("Wheel name", radial.name, function(value)
-        if value ~= "" and not InCombatLockdown() then
-            engine:RenameRadial(id, value)
-            C_Timer.After(0, render)
-        end
-    end)
-    button("Delete wheel", function()
-        if InCombatLockdown() then return end
-        if window.deleteWheel ~= id then window.deleteWheel = id Q.Notify("click again to delete this wheel.") return end
-        window.deleteWheel, activeRadial = nil, nil
-        engine:DeleteRadial(id)
-        render()
-    end)
+    if not starter then
+        local radial = engine:GetRadial(id)
+        edit("Wheel name", radial.name, function(value)
+            if not InCombatLockdown() and validWheelName(value) then
+                engine:RenameRadial(id, value)
+                C_Timer.After(0, render)
+            end
+        end)
+        button("Delete wheel", function()
+            if InCombatLockdown() then return end
+            if window.deleteWheel ~= id then window.deleteWheel = id Q.Notify("click again to delete this wheel.") return end
+            window.deleteWheel, activeRadial = nil, nil
+            engine:DeleteRadial(id)
+            render()
+        end)
+    end
     local function apply()
         editor:RefreshWheel()
         Q.modules.radial:Apply(Q.Enabled("radial"))
