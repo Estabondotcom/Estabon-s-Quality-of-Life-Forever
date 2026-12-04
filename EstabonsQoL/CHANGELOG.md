@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.64
+
+- Auto Containers can open newly looted containers during an active fishing cast.
+
 ## 0.3.63
 
 - Added a prefilled **Default** radial with Character, Talents, Spellbook, Legacy, Collections, Hearthstone, Quest Log, Guild, Professions, and Group Finder. It starts without a keybind.

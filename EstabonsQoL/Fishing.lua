@@ -34,6 +34,10 @@ local function fishingSpell()
         or (GetSpellInfo and GetSpellInfo(7620))
 end
 
+function F:IsFishingChannel(channelName)
+    return channelName ~= nil and channelName == fishingSpell()
+end
+
 local function interactKeys()
     local keys = { GetBindingKey("INTERACTTARGET") }
     if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then

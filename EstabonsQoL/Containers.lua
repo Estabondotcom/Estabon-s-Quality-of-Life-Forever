@@ -74,7 +74,8 @@ local function blocked(inGamepadUI)
     if UnitIsDeadOrGhost("player") then return "player dead" end
     if inGamepadUI and not A.gamepadTest then return "Gamepad UI" end
     if UnitCastingInfo("player") then return "player casting" end
-    if UnitChannelInfo("player") then return "player channeling" end
+    local channel = UnitChannelInfo("player")
+    if channel and not Q.modules.fishing:IsFishingChannel(channel) then return "player channeling" end
     if SpellIsTargeting and SpellIsTargeting() then return "spell targeting" end
     if GetCursorInfo() then return "cursor occupied" end
     if lootStillAvailable() then

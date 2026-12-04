@@ -1072,9 +1072,9 @@ opener:Apply(true)
 delayed, opened = {}, {}
 local previousChannel, previousFishing = UnitChannelInfo, fish.active
 local previousLootFrame = LootFrame
-local lootVisible, channeling = true, true
+local lootVisible, channel = true, "Fishing"
 fish.active = true
-UnitChannelInfo = function() return channeling and "Fishing" or nil end
+UnitChannelInfo = function() return channel end
 LootFrame = { IsShown = function() return lootVisible end }
 local bigMouthClam = "|cffffffff|Hitem:7973|h[Big-mouth Clam]|h|r"
 send("CHAT_MSG_LOOT", "You receive loot: " .. bigMouthClam .. "x1.")
@@ -1084,17 +1084,21 @@ assert(#delayed == 1 and #opened == 0)
 now = delayed[1].at
 delayed[1].callback()
 assert(#opened == 0 and #delayed == 2)
-lootVisible, channeling = false, false
+lootVisible, channel = false, "Other channel"
 bags[1] = { itemID = 7973, hyperlink = bigMouthClam, stackCount = 1 }
 assert(opener:IsContainer(bags[1]))
 now = delayed[2].at
 delayed[2].callback()
+assert(#opened == 0 and #delayed == 3)
+channel = "Fishing"
+now = delayed[3].at
+delayed[3].callback()
 assert(#opened == 1 and opened[1] == 1)
 bags[1], LootFrame = nil, previousLootFrame
 UnitChannelInfo, fish.active = previousChannel, previousFishing
 send("BAG_UPDATE_DELAYED")
 assert(not opener.pending)
-print("First caught clam opens between casts even before its loot flag is available.")
+print("First caught clam opens during Fishing, after the loot window closes, while other channels still block opening.")
 
 opener:Apply(false)
 opener:Apply(true)
