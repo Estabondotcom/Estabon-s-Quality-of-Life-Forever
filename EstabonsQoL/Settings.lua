@@ -684,9 +684,77 @@ end
 
 function views.macros()
     options("macros", { { "refresh", "Refresh unedited presets as bags change" } })
+    label("Drag a macro icon onto your action bar.")
+    local macros = Q.modules.macros
     for _, kind in ipairs({ "Best Food", "Best Water", "Eat & Drink", "Bandage", "Healthstone", "Healing Potion", "Mana Potion" }) do
-        button("Create " .. kind, function() Q.modules.macros:Create(kind) end)
+        local index = macros:PresetIndex(kind)
+        if index then
+            local drag = add(CreateFrame("Button", nil, content, "BackdropTemplate"), 5)
+            drag:SetSize(34, 34)
+            Q.Surface(drag, Q.Theme.inset)
+            local image = drag:CreateTexture(nil, "ARTWORK")
+            image:SetPoint("TOPLEFT", 2, -2)
+            image:SetPoint("BOTTOMRIGHT", -2, 2)
+            local function refreshIcon()
+                local current = macros:PresetIndex(kind)
+                local _, icon, body
+                if current then _, icon, body = GetMacroInfo(current) end
+                if not icon or icon == 134400 then
+                    local itemID = tonumber(body and body:match("item:(%d+)"))
+                    icon = itemID and select(10, Q.ItemInfo(itemID)) or (kind == "Healthstone" and 135230 or 134400)
+                end
+                image:SetTexture(icon)
+            end
+            local function watchIcon()
+                Q.Listen(drag, "UPDATE_MACROS", "ITEM_DATA_LOAD_RESULT")
+                refreshIcon()
+            end
+            drag:SetScript("OnEvent", refreshIcon)
+            drag:SetScript("OnShow", watchIcon)
+            drag:SetScript("OnHide", drag.UnregisterAllEvents)
+            watchIcon()
+            drag:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+            drag:RegisterForDrag("LeftButton")
+            drag:SetScript("OnDragStart", function()
+                if InCombatLockdown() or not PickupMacro then return end
+                local current = macros:PresetIndex(kind)
+                if current then PickupMacro(current) end
+            end)
+            add(Q.Text(content), 49, -9):SetText(kind)
+            y = y + 39
+        else
+            button("Create " .. kind, function()
+                if macros:Create(kind) then render() end
+            end)
+        end
     end
+end
+
+function views.mail()
+    label("Assign up to two professions and Bank to each character.")
+    label("Characters appear after logging in with EQoL installed.")
+    local mail = Q.modules.mail
+    for _, character in ipairs(mail:Characters()) do
+        local name = add(Q.Text(content), 5, -6)
+        name:SetWidth(194)
+        name:SetJustifyH("LEFT")
+        name:SetWordWrap(false)
+        name:SetText(character.name)
+        local control = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 207)
+        control:SetWidth(225)
+        control:SetDefaultText("No assignments")
+        control:SetupMenu(function(_, root)
+            for _, role in ipairs(mail.roles) do
+                local key, caption = role[1], role[2]
+                root:CreateCheckbox(caption, function() return character.roles[key] == true end, function()
+                    mail:ToggleRole(character, key)
+                end)
+            end
+        end)
+        y = y + 32
+    end
+    label("Bank sends raw fish, materials, and unbound green-or-better gear.")
+    label("Choose a recipient on the mailbox’s Send Mail tab.")
 end
 
 local function validWheelName(value)
@@ -845,7 +913,7 @@ local helpTopics = {
     { "Radial menus", "Create or select a wheel, choose a slot, and assign an action from the browser below it. Use Mini menu for panels such as Character or Guild. Choose icon to customize a slot. Click Keyboard / mouse binding to record the opener. Press it to open the wheel, click a slot to use it, or press it again or click elsewhere to dismiss." },
     { "Automatic containers", "Choose the types of containers the addon may open. It opens eligible items one at a time and waits while activities such as combat, an active cast or channel, or another loot window block it." },
     { "Hover tooltips", "Adjust standard Blizzard hover tooltips for units, items, spells, buffs, and UI controls. Use Follow the mouse cursor to move the main tooltip to your pointer and Tooltip scale to change its size. Item comparisons stay beside the main tooltip. The preview updates as you adjust the scale." },
-    { "Macro Maker", "Choose a preset on the Macro Maker page, then find the macro in WoW’s character macros. Food and drink presets look for usable recovery items, excluding recognized stat food. Leave automatic refresh enabled to update untouched presets when your bags change." },
+    { "Macro Maker", "Create a preset on the Macro Maker page, then drag its icon onto your action bar. Food and drink presets look for usable recovery items, excluding recognized stat food. Leave automatic refresh enabled to update untouched presets when your bags change." },
 }
 
 function views.help()

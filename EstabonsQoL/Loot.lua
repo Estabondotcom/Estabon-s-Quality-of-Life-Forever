@@ -71,10 +71,10 @@ local function coinTexture(path)
     return texture
 end
 
-local function money(copper, size)
+function Q.FormatMoney(copper, size)
     -- The rate is fractional in copper. Display whole copper without rounding it up.
     copper = math.max(0, math.floor(copper))
-    size = size or Q.Config("loot").fontSize or 13
+    size = size or 13
     if GetCoinTextureString then
         local ok, formatted = pcall(GetCoinTextureString, copper, size)
         if ok and type(formatted) == "string" and formatted:find("|T", 1, true) then return formatted end
@@ -93,6 +93,10 @@ local function money(copper, size)
         end
     end
     return table.concat(denominations, " ")
+end
+
+local function money(copper, size)
+    return Q.FormatMoney(copper, size or Q.Config("loot").fontSize)
 end
 
 local function vendor(item)

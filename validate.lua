@@ -9,7 +9,7 @@ for line in io.lines(folder .. "EstabonsQoL.toc") do
         print("Parsed " .. line)
     end
 end
-assert(#files == 13)
+assert(#files == 14)
 local frames = {}
 local methods = {
     SetScript = function(self, key, fn) self.scripts[key] = fn end,
@@ -147,7 +147,7 @@ GetFileIDFromPath = function(path)
 end
 Q = {}
 for _, chunk in ipairs(files) do chunk(project, Q) end
-assert(#Q.order == 8)
+assert(#Q.order == 9)
 send("PLAYER_LOGIN")
 assert(Q.character and not Q.character.setup)
 for _, f in ipairs(frames) do
@@ -1330,3 +1330,141 @@ bags[2] = nil
 panel.scripts.OnEvent(panel, "BAG_UPDATE_DELAYED")
 assert(firstItem():find("Cloth ×2", 1, true))
 print("Bag Summary groups stacks, sorts by vendor value, rarity or quantity, and refreshes when bags change.")
+
+local macroItems = {
+    [501] = "Restores 100 health over 18 sec.",
+    [502] = "Restores 250 health over 18 sec.",
+    [503] = "Restores 900 health over 18 sec. Grants Well Fed.",
+    [504] = "Restores 140 mana over 18 sec.",
+    [505] = "Restores 300 mana over 18 sec.",
+}
+C_Item.GetItemInfo = function(id)
+    if macroItems[id] then
+        return "Recovery item", nil, 1, 1, 1, nil, nil, nil, nil, id + 1000, 0, 0, 5
+    end
+end
+C_TooltipInfo.GetItemByID = function(id)
+    return { lines = { { leftText = macroItems[id] } } }
+end
+bags[1], bags[2], bags[3], bags[4] = { itemID = 501 }, { itemID = 504 }, nil, nil
+local macros = Q.modules.macros
+local foodIndex = assert(macros:Create("Best Food"))
+local waterIndex = assert(macros:Create("Best Water"))
+assert(presets[foodIndex].body:find("item:501", 1, true))
+assert(presets[waterIndex].body:find("item:504", 1, true))
+bags[1], bags[2], bags[3] = { itemID = 502 }, { itemID = 505 }, { itemID = 503 }
+macros:Refresh()
+assert(presets[foodIndex].body:find("item:502", 1, true))
+assert(presets[waterIndex].body:find("item:505", 1, true))
+bags[1], bags[2] = nil, nil
+macros:Refresh()
+assert(presets[foodIndex].body == "#showtooltip" and presets[waterIndex].body == "#showtooltip")
+print("Food and water presets update in place and skip stat food.")
+
+local mail = Q.modules.mail
+assert(ForeverQoLDB.mailCharacters["Test-Mock Forever"])
+WOW_PROJECT_ID = 18
+UnitFullName = function() return "Banker", "Vault" end
+mail:Apply(true)
+local altKey = "Banker Vault-Mock Forever"
+local recipient = assert(ForeverQoLDB.mailCharacters[altKey])
+UnitFullName = function() return "Test", "Sender" end
+mail:Apply(true)
+assert(recipient.name == "Banker Vault" and recipient.verifiedFullName)
+ForeverQoLDB.mailCharacters[altKey] = recipient
+mail:ToggleRole(recipient, "blacksmith")
+mail:ToggleRole(recipient, "alchemist")
+mail:ToggleRole(recipient, "tailor")
+assert(not recipient.roles.tailor and #mail:Characters(true) == 1)
+local materials = {
+    [601] = { 7, 7 }, [602] = { 7, 9 }, [603] = { 4, 1 }, [604] = { 7, 5 },
+    [605] = { 2, 1 }, [606] = { 0, 5 }, [607] = { 4, 1 }, [608] = { 7, 3 },
+}
+C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 8 or 0 end
+C_Item.GetItemInfoInstant = function(id)
+    local material = materials[id]
+    return nil, nil, nil, nil, nil, material[1], material[2]
+end
+bags[1], bags[2] = { itemID = 601, stackCount = 2 }, { itemID = 602, stackCount = 3 }
+bags[3], bags[4] = { itemID = 603, stackCount = 1, quality = 2 }, { itemID = 604, isBound = true }
+bags[5], bags[6] = { itemID = 605, quality = 1 }, { itemID = 606, quality = 2 }
+bags[7], bags[8] = { itemID = 607, quality = 4, isBound = true }, { itemID = 608 }
+assert(#mail:Collect(recipient) == 2)
+mail:ToggleRole(recipient, "bank")
+assert(recipient.roles.blacksmith and recipient.roles.alchemist and recipient.roles.bank)
+assert(#mail:Collect(recipient) == 3)
+
+MailFrame, SendMailFrame = frame(), frame()
+MailFrame:Show()
+SendMailFrame:Show()
+local attachment, cursor, sends = nil, nil, {}
+ATTACHMENTS_MAX_SEND = 1
+GetCursorInfo = function() if cursor then return "item" end end
+C_Container.PickupContainerItem = function(_, slot) cursor = slot end
+ClickSendMailItemButton = function()
+    attachment, cursor = bags[cursor], nil
+    for slot, item in pairs(bags) do
+        if item == attachment then bags[slot] = nil break end
+    end
+end
+GetSendMailItem = function()
+    if attachment then return "Test item", attachment.itemID, nil, attachment.stackCount end
+end
+SendMailNameEditBox = frame()
+SendMailNameEditBox:SetText("")
+SendMail = function(name)
+    assert(name == "Banker Vault" and SendMailNameEditBox:GetText() == name and attachment)
+    sends[#sends + 1] = attachment.itemID
+end
+delayed = {}
+mail.recipient = altKey
+GetSendMailPrice = function() return 35 end
+GetMoney = function() return 1000 end
+mail:Apply(true)
+assert(mail.stackRows[1].count.text == "×2" and mail.stackRows[2].count.text == "×3")
+local originalBagSix = bags[6]
+bags[6] = { itemID = 601, stackCount = 4 }
+mail:UpdateMailbox()
+assert(mail.stackRows[1].count.text == "×6" and not mail.stackRows[4])
+assert(mail.status.text == "10 items · 4 mails")
+assert(mail.postage.text == "Estimated postage  " .. Q.FormatMoney(120))
+local splitCoins = Q.FormatMoney(10510)
+assert(splitCoins:find("1", 1, true) and splitCoins:find("5", 1, true) and splitCoins:find("10", 1, true))
+if builtinCoins then
+    assert(splitCoins:find("|T101:", 1, true) and splitCoins:find("|T102:", 1, true) and splitCoins:find("|T103:", 1, true))
+else
+    assert(splitCoins == "1g 5s 10c")
+end
+bags[6] = originalBagSix
+mail:UpdateMailbox()
+assert(mail:EstimatePostage(3) == 90 and mail.postage.text:find("Estimated postage", 1, true))
+mail:Start()
+assert(mail.postage.text:find("Current batch postage", 1, true) and mail:EstimatePostage(3) == 105)
+assert(#sends == 1 and mail.job.inFlight == 1)
+for batch = 1, 3 do
+    attachment = nil
+    SendMailNameEditBox:SetText("")
+    send("MAIL_SEND_SUCCESS")
+    if batch < 3 then
+        local nextBatch = delayed[#delayed]
+        assert(nextBatch.at - now < 1 and #sends == batch)
+        now = nextBatch.at
+        nextBatch.callback()
+    end
+end
+assert(#sends == 3 and sends[1] == 601 and sends[2] == 602 and sends[3] == 603 and not mail.job)
+assert(bags[4].isBound and bags[5] and bags[6] and bags[7].isBound and bags[8])
+print("Easy Mail enforces role limits, filters Bank mail, and waits for each batch acknowledgment.")
+
+materials[13888], materials[13911] = { 0, 5 }, { 15, 0 }
+materials[699], materials[698], materials[13928] = { 0, 5 }, { 4, 0 }, { 0, 5 }
+C_Item.GetItemInfo = function(id)
+    local names = { [699] = "Raw Test Snapper", [698] = "23 Pound Test Lobster", [13928] = "Grilled Squid" }
+    return names[id], nil, 3
+end
+bags[1], bags[2] = { itemID = 13888 }, { itemID = 13911, quality = 3 }
+bags[3], bags[4] = { itemID = 699 }, { itemID = 698, quality = 3 }
+bags[5], bags[6], bags[7], bags[8] = { itemID = 13928 }, nil, nil, nil
+local fishMail = mail:Collect(recipient)
+assert(#fishMail == 2 and fishMail[1].id == 13888 and fishMail[2].id == 699)
+print("Bank mail includes raw fish and excludes both known and newly named trophy catches and cooked fish.")

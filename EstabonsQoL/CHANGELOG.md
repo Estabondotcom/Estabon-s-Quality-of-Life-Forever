@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.68
+
+- Easy Mail previews total quantities per item and estimated postage with coin icons, and uses full character names including Forever surnames. Character names stay visible beside their role dropdowns.
+- Added Easy Mail for sending profession materials or unbound green-or-better gear and crafting materials to your own characters. Bank mail includes raw fish and skips trophy catches.
+
+- Macro Maker shows preset icons that can be dragged directly onto the action bar. Food and drink icons follow the current macro item.
+
 ## 0.3.67
 
 - Added a Bag Summary button to Blizzard bags with item quantities, vendor totals, and sorting by rarity, quantity, or value. Its appearance has a separate section in the Loot tab.

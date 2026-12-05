@@ -68,14 +68,20 @@ local function macroName(kind, legacy)
     return (legacy and "FQ " or "EQL ") .. (kind == "Healing Potion" and "Heal Potion" or kind)
 end
 
+function M:PresetIndex(kind)
+    local index = GetMacroIndexByName(macroName(kind))
+    if index > 0 then return index end
+    local managedBody = Q.character.macros and Q.character.macros[kind]
+    index = GetMacroIndexByName(macroName(kind, true))
+    if index > 0 and managedBody and select(3, GetMacroInfo(index)) == managedBody then return index end
+end
+
 function M:Create(kind)
     if InCombatLockdown() or not Q.Enabled("macros") then return end
     local body = bodyFor(kind)
     if not body then Q.Notify("no eligible " .. kind:lower() .. " found in bags.") return end
     local name = macroName(kind)
-    local legacyIndex = GetMacroIndexByName(macroName(kind, true))
-    local managedBody = Q.character.macros and Q.character.macros[kind]
-    if GetMacroIndexByName(name) > 0 or (legacyIndex > 0 and managedBody and select(3, GetMacroInfo(legacyIndex)) == managedBody) then
+    if self:PresetIndex(kind) then
         Q.Notify("This preset already has a character macro.")
         return
     end
@@ -84,6 +90,7 @@ function M:Create(kind)
         Q.character.macros = Q.character.macros or {}
         Q.character.macros[kind] = body
         Q.Notify("created " .. name .. " in character macros.")
+        return index
     else Q.Notify("could not create the macro. Check your character macro slots.") end
 end
 
@@ -118,7 +125,7 @@ function M:Apply(enabled)
     end
     self.events:UnregisterAllEvents()
     if enabled then
-        Q.Listen(self.events, "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED")
+        Q.Listen(self.events, "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED")
         self:Refresh()
     end
 end
