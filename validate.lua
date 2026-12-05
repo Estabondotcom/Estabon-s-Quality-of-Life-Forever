@@ -1249,14 +1249,21 @@ C_Container.UseContainerItem = function(bag, slot)
     assert(bag == 0)
     opened[#opened + 1] = slot
 end
-bags[1] = { itemID = 7973, hasLoot = true, stackCount = 1 }
-bags[2] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 4 or 0 end
+bags[1] = { itemID = 13918, hasLoot = true, stackCount = 1 }
+bags[2] = { itemID = 99999, hasLoot = true, stackCount = 1 }
+bags[3] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+bags[4] = { itemID = 7973, hasLoot = true, stackCount = 1 }
+LOCKED = "Verschlossen"
+C_TooltipInfo.GetBagItem = function(_, slot)
+    if slot == 2 then return { lines = { { leftText = LOCKED } } } end
+end
 send("BAG_UPDATE_DELAYED")
-assert(#opened == 1 and opened[1] == 1)
-bags[1] = nil
+assert(#opened == 1 and opened[1] == 3)
+bags[3] = nil
 send("BAG_UPDATE_DELAYED")
-assert(#opened == 2 and opened[2] == 2)
-bags[2] = nil
+assert(#opened == 2 and opened[2] == 4)
+bags[4] = nil
 send("BAG_UPDATE_DELAYED")
-assert(not opener.pending)
-print("Auto Containers opens consecutive clams in Gamepad UI without a test command.")
+assert(not opener.pending and #opened == 2)
+print("Auto Containers skips locked IDs and localized locked tooltips, then opens consecutive clams in Gamepad UI.")

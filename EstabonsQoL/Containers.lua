@@ -3,6 +3,34 @@ local A = { retries = {} }
 Q.Register("containers", "Automatic containers", { clam = true, crate = true, lockbox = true, pouch = true, fish = true, other = true }, A)
 local clams = { [7973] = true, [5524] = true, [5523] = true, [15874] = true, [24476] = true }
 
+-- Items with a lock ID in the Classic item database. Bag isLocked tracks temporary slot locks.
+-- https://github.com/cmangos/classic-db/tree/master/Full_DB
+local lockedContainerIDs = {
+    -- Bronze through Eternium lockboxes.
+    [4632] = true, [4633] = true, [4634] = true, [4636] = true, [4637] = true,
+    [4638] = true, [5758] = true, [5759] = true, [5760] = true,
+    -- Pickpocketed junkboxes.
+    [16882] = true, [16883] = true, [16884] = true, [16885] = true,
+    -- Locked chests and strongboxes.
+    [3746] = true, [6354] = true, [6355] = true, [13875] = true, [13918] = true,
+    -- Locked gifts, practice locks, and quest items.
+    [5046] = true, [6712] = true, [7209] = true, [7868] = true, [7869] = true, [12033] = true,
+}
+
+local function requiresUnlock(itemID, bag, slot)
+    if lockedContainerIDs[itemID] then return true end
+    local readTooltip = C_TooltipInfo and C_TooltipInfo.GetBagItem
+    if not readTooltip then return false end
+    local tooltip = readTooltip(bag, slot)
+    for _, line in ipairs(tooltip and tooltip.lines or {}) do
+        local label = line.leftText
+        if label and (not issecretvalue or not issecretvalue(label)) and label == (LOCKED or "Locked") then
+            return true
+        end
+    end
+    return false
+end
+
 function A:IsContainer(info)
     return info and info.itemID and (info.hasLoot == true or clams[info.itemID] == true)
 end
@@ -112,6 +140,10 @@ function A:Next()
         local id, count = info.itemID, info.stackCount or 1
         local retry = self.retries[key]
         local container = self:IsContainer(info)
+        if container and not info.isLocked and requiresUnlock(id, bag, slot) then
+            record(("%s item %s skipped: requires unlocking"):format(key, id))
+            return
+        end
         local kind = container and not info.isLocked and category(id)
         if container then
             record(("%s item %s x%d hasLoot=%s locked=%s category=%s enabled=%s"):format(key, id, count,

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.66
+
+- Auto Containers skips items that require a key or lockpicking using known item IDs and the bag tooltip.
+
 ## 0.3.65
 
 - Auto Containers opens eligible containers while Gamepad UI is active.
