@@ -255,7 +255,15 @@ function Q.BagItems(visitor)
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function()
+events:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_ENTERING_WORLD" then
+        events:UnregisterEvent(event)
+        C_Timer.After(0, function()
+            Q.RefreshMinimapButton()
+            if Q.modules.fishing then Q.modules.fishing:RefreshButtonVisibility(Q.Enabled("fishing")) end
+        end)
+        return
+    end
     if initialized then return end
     initialized = true
     ForeverQoLDB = ForeverQoLDB or {}
@@ -277,6 +285,7 @@ events:SetScript("OnEvent", function()
         end
     end
     Q.character.profile = nil
+    events:RegisterEvent("PLAYER_ENTERING_WORLD")
     applyProfile()
     Q.RefreshMinimapButton()
     if not Q.character.setup then Q.OpenSettings(true) end

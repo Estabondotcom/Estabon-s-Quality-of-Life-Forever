@@ -287,6 +287,12 @@ function F:RestoreGear()
     if restoreGear(Q.character.fishingGear) then Q.character.fishingGear = nil end
 end
 
+function F:RefreshButtonVisibility(enabled)
+    if self.fishButton then
+        self.fishButton:SetShown(enabled and Q.Config("fishing").showButton)
+    end
+end
+
 function F:UpdateButton()
     local button = self.fishButton
     if not button then return end
@@ -473,7 +479,7 @@ function F:Apply(enabled)
     self.fishButton:SetSize(cfg.buttonSize, cfg.buttonSize)
     self.fishButton:ClearAllPoints()
     self.fishButton:SetPoint("CENTER", UIParent, "CENTER", cfg.buttonX or 190, cfg.buttonY or 120)
-    self.fishButton:SetShown(enabled and cfg.showButton)
+    self:RefreshButtonVisibility(enabled)
     self:UpdateButton()
     ClearOverrideBindings(self.toggleOwner)
     if enabled and cfg.toggleKey ~= "" then

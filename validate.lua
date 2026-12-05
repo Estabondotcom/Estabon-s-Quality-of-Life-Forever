@@ -798,6 +798,16 @@ assert(dings == 3)
 print("Independent node dings, same-target suppression, and corpse exclusion passed.")
 local minimapButton = ForeverQoLMinimapButton
 assert(minimapButton.shown and minimapButton.points[1][2] == Minimap)
+minimapButton:Hide()
+fish.fishButton:Hide()
+local originalAfter = C_Timer.After
+C_Timer.After = function(delay, callback)
+    assert(delay == 0)
+    callback()
+end
+send("PLAYER_ENTERING_WORLD", false, true)
+C_Timer.After = originalAfter
+assert(minimapButton.shown and fish.fishButton.shown)
 GetCursorPosition = function() return 710, 360 end
 minimapButton.scripts.OnDragStart(minimapButton)
 minimapButton.scripts.OnUpdate(minimapButton)
@@ -1267,3 +1277,56 @@ bags[4] = nil
 send("BAG_UPDATE_DELAYED")
 assert(not opener.pending and #opened == 2)
 print("Auto Containers skips locked IDs and localized locked tooltips, then opens consecutive clams in Gamepad UI.")
+
+local summaryStart = #frames + 1
+ContainerFrame1 = frame("Frame", "ContainerFrame1")
+ContainerFrameCombinedBags = frame("Frame", "ContainerFrameCombinedBags")
+loot:ApplyBagSummary()
+local bagButton, bagButtons = nil, 0
+for i = summaryStart, #frames do
+    local widget = frames[i]
+    if widget.text == "Summary" and widget.scripts.OnClick then
+        bagButton, bagButtons = widget, bagButtons + 1
+        assert(widget.points[1][1] == "TOPRIGHT" and widget.points[1][3] == "TOPLEFT")
+        assert(widget.points[1][2] == ContainerFrame1 or widget.points[1][2] == ContainerFrameCombinedBags)
+    end
+end
+assert(bagButtons == 2)
+local summaryItems = {
+    [1] = { "Cloth", 1, 5 },
+    [2] = { "Gem", 3, 20 },
+    [3] = { "Metal", 2, 25 },
+}
+C_Item.GetItemInfo = function(id)
+    local item = summaryItems[id]
+    if item then return item[1], nil, item[2], nil, nil, nil, nil, nil, nil, 12345, item[3] end
+end
+bags[1], bags[2] = { itemID = 1, stackCount = 2 }, { itemID = 1, stackCount = 3 }
+bags[3], bags[4] = { itemID = 2, stackCount = 1 }, { itemID = 3, stackCount = 2 }
+local panelStart = #frames + 1
+bagButton.scripts.OnClick(bagButton)
+local panel, sortMenu
+for i = panelStart, #frames do
+    local widget = frames[i]
+    if widget.scripts.OnShow and widget.scripts.OnEvent then panel = widget end
+    if widget.menuGenerator then sortMenu = widget end
+end
+assert(panel and panel:IsShown() and sortMenu)
+panel.scripts.OnShow(panel)
+local function firstItem()
+    for i = panelStart, #frames do
+        local widget = frames[i]
+        if type(widget.text) == "string" and widget.text:find(" ×", 1, true) then return widget.text end
+    end
+end
+local actions = {}
+sortMenu.menuGenerator(sortMenu, { CreateRadio = function(_, _, _, action) actions[#actions + 1] = action end })
+assert(firstItem():find("Metal", 1, true))
+actions[1]()
+assert(firstItem():find("Gem", 1, true))
+actions[2]()
+assert(firstItem():find("Cloth ×5", 1, true))
+bags[2] = nil
+panel.scripts.OnEvent(panel, "BAG_UPDATE_DELAYED")
+assert(firstItem():find("Cloth ×2", 1, true))
+print("Bag Summary groups stacks, sorts by vendor value, rarity or quantity, and refreshes when bags change.")

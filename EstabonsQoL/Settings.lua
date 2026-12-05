@@ -302,7 +302,7 @@ local function gradient(title, c, prefix, keys, first, last, apply)
     draw()
 end
 
-local function style(key, appearance, minHeight, prefix)
+local function style(key, appearance, minHeight, prefix, onChange)
     local c, m = appearance or Q.Config(key), Q.modules[key]
     minHeight = minHeight or m.minHeight or (key == "fishing" and 96 or 20)
     local maxHeight = m.maxHeight or 620
@@ -334,7 +334,10 @@ local function style(key, appearance, minHeight, prefix)
             sampleText:SetText(("Aa Bb Cc 123   •   %d pt"):format(c.fontSize or 13))
         end
     end
-    local function apply() preview() m:Apply(Q.Enabled(key)) end
+    local function apply()
+        preview()
+        if onChange then onChange() else m:Apply(Q.Enabled(key)) end
+    end
     local function adjust(field)
         return function(value) c[field] = value apply() end
     end
@@ -472,6 +475,12 @@ function views.loot()
     slider("Divider opacity", c.dividerOpacity, 0, 1, .05, divider("dividerOpacity"))
     swatch("Divider color", c, { "dividerR", "dividerG", "dividerB" }, { .40, .50, .62 }, function() tracker:ApplyDivider() end)
     style("loot", c, 205, "Session ")
+    section("Bag Summary")
+    check("Show Summary button on bags", c.bagSummaryButton, function(value)
+        c.bagSummaryButton = value
+        tracker:ApplyBagSummary()
+    end)
+    style("loot", c.bagSummaryAppearance, 170, "Bag Summary ", function() tracker:ApplyBagSummary() end)
 end
 
 function views.xp()
@@ -722,6 +731,7 @@ end
 
 local activeRadial
 function views.radial()
+    label("|cffff7777Changing these settings in Gamepad Mode may cause EQoL to break.|r")
     local engine = Q.modules.radial.engine
     if not Q.Enabled("radial") or not engine.initialized then label("Enable radial menus on the General page.") return end
     local id = activeRadial

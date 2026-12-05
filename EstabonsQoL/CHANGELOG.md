@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.67
+
+- Added a Bag Summary button to Blizzard bags with item quantities, vendor totals, and sorting by rarity, quantity, or value. Its appearance has a separate section in the Loot tab.
+
+- Added a warning to the Radial Menu tab about changing settings in Gamepad Mode.
+- Reapply the fishing and minimap button visibility after entering the world.
+
 ## 0.3.66
 
 - Auto Containers skips items that require a key or lockpicking using known item IDs and the bag tooltip.

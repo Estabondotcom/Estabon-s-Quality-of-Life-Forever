@@ -1,6 +1,8 @@
 local _, Q = ...
 local L = {}
-Q.Register("loot", "Loot scroll and tracker", { width = 375, height = 315, feedHeight = 130, duration = 4, direction = "UP", feed = true, tracker = true, spacing = 24, animation = true, dividerGap = 4, dividerThickness = 1, dividerOpacity = .65 }, L)
+local bagSummary = { buttons = {} }
+Q.Register("loot", "Loot scroll and tracker", { width = 375, height = 315, feedHeight = 130, duration = 4, direction = "UP", feed = true, tracker = true, spacing = 24, animation = true, dividerGap = 4, dividerThickness = 1, dividerOpacity = .65, bagSummaryButton = true,
+    bagSummaryAppearance = { width = 420, height = 360, bgAlpha = .96, sort = "value" } }, L)
 local sharedAppearance = { "width", "opacity", "font", "fontSize", "red", "green", "blue",
     "bgAlpha", "bgR", "bgG", "bgB", "bgGradient", "bgDirection", "bgEndR", "bgEndG", "bgEndB" }
 
@@ -69,10 +71,10 @@ local function coinTexture(path)
     return texture
 end
 
-local function money(copper)
+local function money(copper, size)
     -- The rate is fractional in copper. Display whole copper without rounding it up.
     copper = math.max(0, math.floor(copper))
-    local size = Q.Config("loot").fontSize or 13
+    size = size or Q.Config("loot").fontSize or 13
     if GetCoinTextureString then
         local ok, formatted = pcall(GetCoinTextureString, copper, size)
         if ok and type(formatted) == "string" and formatted:find("|T", 1, true) then return formatted end
@@ -355,8 +357,8 @@ function L:Summary()
     return entries
 end
 
-function L:DrawItems()
-    local scroll, child, cfg = self.scroll, self.itemContent, Q.Config("loot")
+local function drawItems(self, cfg)
+    local scroll, child = self.scroll, self.itemContent
     local rowHeight = math.max(22, (cfg.fontSize or 13) + 9)
     local entries = self.entries
     local height = scroll:GetHeight()
@@ -382,6 +384,7 @@ function L:DrawItems()
             row.name:SetPoint("RIGHT", row.value, "LEFT", -8, 0)
             row.name:SetWordWrap(false)
             row:SetScript("OnEnter", function(item)
+                if not item.link then return end
                 GameTooltip:SetOwner(item, "ANCHOR_RIGHT")
                 GameTooltip:SetHyperlink(item.link)
                 GameTooltip:Show()
@@ -390,15 +393,15 @@ function L:DrawItems()
             self.itemRows[index] = row
         end
         local item = entries[first + index - 1]
-        row.link = item.link
+        row.link = item.link ~= "" and item.link or nil
         row:ClearAllPoints()
         local y = -(first + index - 2) * rowHeight
         row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, y)
         row:SetPoint("TOPRIGHT", child, "TOPRIGHT", 0, y)
         row:SetHeight(rowHeight)
-        local name, _, quality, _, _, _, _, _, _, icon = Q.ItemInfo(item.link)
-        row.icon:SetTexture(icon or 134400)
-        labelItem(row.name, item.link, name, quality, item.count, cfg)
+        local name, _, quality, _, _, _, _, _, _, icon = Q.ItemInfo(item.id or item.link)
+        row.icon:SetTexture(icon or item.icon or 134400)
+        labelItem(row.name, item.link, name or item.name, quality or item.quality, item.count, cfg)
         Q.Font(row.value, cfg)
         row.value:SetText(item.value and money(item.value) or "Pending")
         row:Show()
@@ -407,6 +410,145 @@ function L:DrawItems()
         if self.itemRows[index] then self.itemRows[index]:Hide() end
     end
     self.empty:SetShown(#entries == 0)
+end
+
+function L:DrawItems()
+    drawItems(self, Q.Config("loot"))
+end
+
+local bagSorts = { { "rarity", "Rarity" }, { "quantity", "Quantity" }, { "value", "Vendor value" } }
+
+function bagSummary:Refresh()
+    local cfg = Q.Config("loot").bagSummaryAppearance
+    local grouped, entries, total, pending = {}, {}, 0, false
+    Q.BagItems(function(info)
+        local id = info.itemID
+        if not id then return end
+        local item = grouped[id]
+        if not item then
+            local name, _, quality = Q.ItemInfo(info.hyperlink or id)
+            item = { id = id, link = info.hyperlink or "", name = name or ("Item #%d"):format(id),
+                quality = quality or info.quality, icon = info.iconFileID, count = 0, value = 0 }
+            grouped[id] = item
+            entries[#entries + 1] = item
+        end
+        local count = info.stackCount or 1
+        local price = vendor(info.hyperlink or id)
+        item.count = item.count + count
+        if price then
+            total = total + price * count
+            if item.value then item.value = item.value + price * count end
+        else
+            item.value, pending = nil, true
+        end
+    end)
+    local field = cfg.sort == "rarity" and "quality" or cfg.sort == "quantity" and "count" or "value"
+    table.sort(entries, function(a, b)
+        local first, second = a[field] or -1, b[field] or -1
+        if first ~= second then return first > second end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+    end)
+    self.entries = entries
+    self.total:SetText("Vendor total  " .. money(total, cfg.fontSize or 13) .. (pending and "  (partial)" or ""))
+    drawItems(self, cfg)
+end
+
+function bagSummary:Build()
+    local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    self.frame = frame
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    Q.Surface(frame)
+    local title = Q.Text(frame, "GameFontHighlightLarge")
+    title:SetPoint("TOPLEFT", 12, -13)
+    title:SetText("Bag Summary")
+    local close = Q.Button(frame, "Close", 60, function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT", -10, -8)
+    self.total = Q.Text(frame)
+    self.total:SetPoint("TOPLEFT", 12, -47)
+    self.total:SetPoint("TOPRIGHT", -12, -47)
+    self.total:SetJustifyH("LEFT")
+    local sort = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
+    sort:SetPoint("TOPLEFT", 10, -77)
+    sort:SetWidth(190)
+    sort:SetupMenu(function(_, root)
+        for _, option in ipairs(bagSorts) do
+            local key, label = option[1], option[2]
+            root:CreateRadio("Sort by " .. label, function()
+                return Q.Config("loot").bagSummaryAppearance.sort == key
+            end, function()
+                Q.Config("loot").bagSummaryAppearance.sort = key
+                self.scroll:SetVerticalScroll(0)
+                self:Refresh()
+            end)
+        end
+    end)
+    local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+    self.scroll = scroll
+    scroll:SetPoint("TOPLEFT", 9, -108)
+    scroll:SetPoint("BOTTOMRIGHT", -31, 12)
+    self.itemContent = CreateFrame("Frame", nil, scroll)
+    self.itemContent:SetSize(1, 1)
+    scroll:SetScrollChild(self.itemContent)
+    self.entries, self.itemRows = {}, {}
+    self.empty = Q.Text(frame)
+    self.empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 5, -6)
+    self.empty:SetText("Bags are empty.")
+    scroll:HookScript("OnVerticalScroll", function() drawItems(self, Q.Config("loot").bagSummaryAppearance) end)
+    scroll:HookScript("OnSizeChanged", function() drawItems(self, Q.Config("loot").bagSummaryAppearance) end)
+    frame:SetScript("OnEvent", function() self:Refresh() end)
+    frame:SetScript("OnShow", function()
+        Q.Listen(frame, "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT")
+        self:Refresh()
+    end)
+    frame:SetScript("OnHide", frame.UnregisterAllEvents)
+    frame:Hide()
+end
+
+function L:ApplyBagSummary()
+    local loot = Q.Config("loot")
+    if not bagSummary.events then
+        local events = CreateFrame("Frame")
+        bagSummary.events = events
+        events:SetScript("OnEvent", function() self:ApplyBagSummary() end)
+        Q.Listen(events, "ADDON_LOADED", "PLAYER_REGEN_ENABLED")
+    end
+    if not InCombatLockdown() then
+        for _, name in ipairs({ "ContainerFrame1", "ContainerFrameCombinedBags" }) do
+            local bag = _G[name]
+            if bag and loot.bagSummaryButton and not bagSummary.buttons[name] then
+                local button = Q.Button(bag, "Summary", 78, function()
+                    if not bagSummary.frame then bagSummary:Build() end
+                    if bagSummary.frame:IsShown() then
+                        bagSummary.frame:Hide()
+                    else
+                        self:ApplyBagSummary()
+                        bagSummary.frame:Show()
+                    end
+                end)
+                button:SetPoint("TOPRIGHT", bag, "TOPLEFT", -3, -5)
+                bagSummary.buttons[name] = button
+            end
+        end
+        for _, button in pairs(bagSummary.buttons) do button:SetShown(loot.bagSummaryButton) end
+    end
+    local frame = bagSummary.frame
+    if not frame then return end
+    if not loot.bagSummaryButton then frame:Hide() return end
+    local cfg = loot.bagSummaryAppearance
+    frame:SetSize(cfg.width or 420, cfg.height or 360)
+    frame:SetAlpha(cfg.opacity or 1)
+    Q.Background(frame, cfg)
+    Q.Font(bagSummary.total, cfg)
+    Q.Font(bagSummary.empty, cfg)
+    if frame:IsShown() then bagSummary:Refresh() end
 end
 
 function L:RefreshItems()
@@ -502,6 +644,7 @@ function L:ApplyDivider()
 end
 
 function L:Apply(enabled)
+    self:ApplyBagSummary()
     if not self.frame and not enabled then return end
     if not self.frame then
         self.frame = Q.Panel("loot", 375, 315, -155)
