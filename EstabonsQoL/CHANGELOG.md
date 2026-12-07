@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.69
+
+- Restored the game’s creature difficulty colors on enemy tooltip level lines.
+
 ## 0.3.68
 
 - Easy Mail previews total quantities per item and estimated postage with coin icons, and uses full character names including Forever surnames. Character names stay visible beside their role dropdowns.

@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: Estabon's Quality of Life
 ## Notes: Modular quality-of-life tools for WoW Forever
-## Version: 0.3.68
+## Version: 0.3.69
 ## IconTexture: Interface\AddOns\EstabonsQoL\Media\Logo.tga
 ## SavedVariables: ForeverQoLDB
 Core.lua

@@ -852,6 +852,35 @@ for _, kind in ipairs({ 1, 2, 3 }) do
     tooltipCallbacks[99](GameTooltip, { type = kind })
     assert(GameTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and math.abs(GameTooltip.scale - 1.35) < .0001)
 end
+do
+    local priorLevel, priorCanAttack, priorIsPlayer = UnitLevel, UnitCanAttack, UnitIsPlayer
+    local level, attackable = 8, true
+    UnitLevel = function() return level end
+    UnitCanAttack = function() return attackable end
+    UnitIsPlayer = function() return false end
+    local difficulty = { [8] = { r = .5, g = .5, b = .5 }, [9] = { r = .2, g = 1, b = .2 },
+        [13] = { r = 1, g = .5, b = .25 }, [16] = { r = 1, g = .1, b = .1 } }
+    GetCreatureDifficultyColor = function(value) return difficulty[value] end
+    Enum.TooltipDataLineType = { UnitLevel = 47 }
+    GameTooltip.GetUnit = function() return "Enemy", "mouseover" end
+    GameTooltip.GetName = function() return "GameTooltip" end
+    local applied
+    GameTooltipTextLeft3 = { SetTextColor = function(_, r, g, b) applied = { r, g, b } end }
+    local data = { type = 1, lines = { { type = 47, lineIndex = 3 } } }
+    for _, value in ipairs({ 8, 9, 13, 16 }) do
+        level = value
+        tooltipCallbacks[99](GameTooltip, data)
+        local c = difficulty[value]
+        assert(applied[1] == c.r and applied[2] == c.g and applied[3] == c.b)
+    end
+    level = -1
+    tooltipCallbacks[99](GameTooltip, data)
+    assert(applied[1] == 1 and applied[2] == .1)
+    attackable, applied = false, nil
+    tooltipCallbacks[99](GameTooltip, data)
+    assert(not applied)
+    UnitLevel, UnitCanAttack, UnitIsPlayer = priorLevel, priorCanAttack, priorIsPlayer
+end
 AuraButtonTooltip.scripts.OnShow()
 assert(AuraButtonTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and math.abs(AuraButtonTooltip.scale - 1.35) < .0001)
 ShoppingTooltip1.scripts.OnShow()

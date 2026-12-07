@@ -74,6 +74,35 @@ function T:ApplyToHover(tip)
     tip:SetAnchorType("ANCHOR_CURSOR_RIGHT")
 end
 
+local function colorUnitLevel(tip, data)
+    local unitType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit
+    local levelType = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.UnitLevel
+    if tip ~= GameTooltip or not unitType or not levelType or not data
+        or not public(data.type) or data.type ~= unitType or not tip.GetUnit then return end
+    local _, unit = tip:GetUnit()
+    if not public(unit) or not unit then return end
+    local attackable = UnitCanAttack("player", unit)
+    local player = UnitIsPlayer(unit)
+    if not public(attackable) or not public(player) or not attackable or player then return end
+    local level = UnitLevel(unit)
+    if not public(level) or not level or level == 0 then return end
+    local difficultyColor = GetCreatureDifficultyColor or GetQuestDifficultyColor
+    local color
+    if level < 0 then
+        color = QuestDifficultyColors and QuestDifficultyColors.impossible or { r = 1, g = .1, b = .1 }
+    elseif difficultyColor then
+        color = difficultyColor(level)
+    end
+    if not color then return end
+    for _, line in ipairs(data.lines or {}) do
+        if public(line.type) and line.type == levelType and public(line.lineIndex) and line.lineIndex then
+            local text = _G[tip:GetName() .. "TextLeft" .. line.lineIndex]
+            if text then text:SetTextColor(color.r, color.g, color.b) end
+            return
+        end
+    end
+end
+
 function T:Preview(holder)
     if not self.preview then
         self.preview = CreateFrame("GameTooltip", "EstabonsQoLUnitTooltipPreview", holder, "GameTooltipTemplate")
@@ -117,8 +146,9 @@ function T:Apply(enabled)
     local processor = TooltipDataProcessor
     if not self.hookedData and processor and processor.AddTooltipPostCall and processor.AllTypes ~= nil then
         self.hookedData = true
-        processor.AddTooltipPostCall(processor.AllTypes, function(tip)
+        processor.AddTooltipPostCall(processor.AllTypes, function(tip, data)
             if not Q.Enabled("tooltips") or (not isPrimary(tip) and not isComparison(tip)) then return end
+            if not (tip.IsForbidden and tip:IsForbidden()) then colorUnitLevel(tip, data) end
             self:HookTooltip(tip)
             self:ApplyToHover(tip)
         end)
