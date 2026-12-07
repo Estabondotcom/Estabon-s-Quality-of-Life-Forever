@@ -853,33 +853,51 @@ for _, kind in ipairs({ 1, 2, 3 }) do
     assert(GameTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and math.abs(GameTooltip.scale - 1.35) < .0001)
 end
 do
-    local priorLevel, priorCanAttack, priorIsPlayer = UnitLevel, UnitCanAttack, UnitIsPlayer
-    local level, attackable = 8, true
+    local priorLevel, priorIsPlayer, priorReaction, priorClass = UnitLevel, UnitIsPlayer, UnitReaction, UnitClass
+    local level, reaction, isPlayer = 8, 2, false
     UnitLevel = function() return level end
-    UnitCanAttack = function() return attackable end
-    UnitIsPlayer = function() return false end
+    UnitReaction = function() return reaction end
+    UnitIsPlayer = function() return isPlayer end
+    UnitClass = function() return "Mage", "MAGE" end
+    RAID_CLASS_COLORS = { MAGE = { r = .2, g = .7, b = 1 } }
     local difficulty = { [8] = { r = .5, g = .5, b = .5 }, [9] = { r = .2, g = 1, b = .2 },
         [13] = { r = 1, g = .5, b = .25 }, [16] = { r = 1, g = .1, b = .1 } }
     GetCreatureDifficultyColor = function(value) return difficulty[value] end
-    Enum.TooltipDataLineType = { UnitLevel = 47 }
+    Enum.TooltipDataLineType = { UnitName = 10, UnitLevel = 47 }
     GameTooltip.GetUnit = function() return "Enemy", "mouseover" end
     GameTooltip.GetName = function() return "GameTooltip" end
-    local applied
-    GameTooltipTextLeft3 = { SetTextColor = function(_, r, g, b) applied = { r, g, b } end }
-    local data = { type = 1, lines = { { type = 47, lineIndex = 3 } } }
+    GameTooltip.NumLines = function() return 3 end
+    local function colored(text)
+        return {
+            text = text,
+            GetText = function(self) return self.text end,
+            SetText = function(self, value) self.text = value end,
+            SetTextColor = function(self, ...) self.color = { ... } end,
+        }
+    end
+    GameTooltipTextLeft1 = colored("|cffffffffEnemy|r")
+    GameTooltipTextLeft3 = colored("Level 8 Beast")
+    local data = { type = 1, lines = { { type = 10, lineIndex = 1 }, { type = 47, lineIndex = 3 } } }
     for _, value in ipairs({ 8, 9, 13, 16 }) do
         level = value
         tooltipCallbacks[99](GameTooltip, data)
-        local c = difficulty[value]
+        local c, applied = difficulty[value], GameTooltipTextLeft3.color
         assert(applied[1] == c.r and applied[2] == c.g and applied[3] == c.b)
     end
-    level = -1
+    assert(GameTooltipTextLeft1.text == "Enemy" and GameTooltipTextLeft1.color[2] == .1)
+    reaction = 4
     tooltipCallbacks[99](GameTooltip, data)
-    assert(applied[1] == 1 and applied[2] == .1)
-    attackable, applied = false, nil
+    assert(GameTooltipTextLeft1.color[1] == 1 and GameTooltipTextLeft1.color[2] == 1)
+    reaction = 5
     tooltipCallbacks[99](GameTooltip, data)
-    assert(not applied)
-    UnitLevel, UnitCanAttack, UnitIsPlayer = priorLevel, priorCanAttack, priorIsPlayer
+    assert(GameTooltipTextLeft1.color[1] == 0 and GameTooltipTextLeft1.color[2] == 1)
+    isPlayer, level = true, 8
+    GameTooltipTextLeft3.color = nil
+    tooltipCallbacks[99](GameTooltip, { type = 1, lines = {} })
+    assert(GameTooltipTextLeft1.color[1] == .2 and GameTooltipTextLeft3.color[1] == .5)
+    GameTooltipTextLeft1, GameTooltipTextLeft3 = nil, nil
+    GameTooltip.GetUnit = function() end
+    UnitLevel, UnitIsPlayer, UnitReaction, UnitClass = priorLevel, priorIsPlayer, priorReaction, priorClass
 end
 AuraButtonTooltip.scripts.OnShow()
 assert(AuraButtonTooltip.anchor == "ANCHOR_CURSOR_RIGHT" and math.abs(AuraButtonTooltip.scale - 1.35) < .0001)
@@ -1497,3 +1515,37 @@ bags[5], bags[6], bags[7], bags[8] = { itemID = 13928 }, nil, nil, nil
 local fishMail = mail:Collect(recipient)
 assert(#fishMail == 2 and fishMail[1].id == 13888 and fishMail[2].id == 699)
 print("Bank mail includes raw fish and excludes both known and newly named trophy catches and cooked fish.")
+
+local oldXPMax = UnitXPMax
+UnitXPMax = function() return 0 end
+FACTION_STANDING_INCREASED = "Reputation with %s increased by %d."
+local watched = {
+    name = "Stormwind", reaction = 5, currentReactionThreshold = 3000,
+    nextReactionThreshold = 9000, currentStanding = 4200,
+}
+local gainedRep = {
+    name = "Argent Dawn", reaction = 6, currentReactionThreshold = 9000,
+    nextReactionThreshold = 21000, currentStanding = 9400,
+}
+C_Reputation = {
+    GetWatchedFactionData = function() return watched end,
+    GetNumFactions = function() return 1 end,
+    GetFactionDataByIndex = function() return gainedRep end,
+}
+Q.Config("xp").mode = "reputation"
+experience:Apply(true)
+assert(experience.frame:IsShown() and not experience.clock and not experience.rest:IsShown())
+assert(experience.title.text == "Stormwind • Friendly • 1200 / 6000" and experience.detail.text == "")
+send("CHAT_MSG_COMBAT_FACTION_CHANGE", "Reputation with Argent Dawn increased by 50.")
+assert(experience.title.text == "Argent Dawn • Honored • 400 / 12000")
+gainedRep.currentStanding = 9450
+send("UPDATE_FACTION")
+assert(experience.bar.value == 450)
+gainedRep.reaction = 8
+send("UPDATE_FACTION")
+assert(experience.title.text == "Argent Dawn • Exalted • Max rank")
+UnitXPMax = oldXPMax
+Q.Config("xp").mode = "xp"
+experience:Apply(true)
+assert(experience.clock and experience.rest:IsShown())
+print("Reputation mode follows gains, shows rank-relative progress at max player level, and resumes XP mode.")

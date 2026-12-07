@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.70
+
+- Restored class and reaction colors on unit tooltip names and difficulty colors on level lines.
+- Added Reputation mode to the Experience bar with faction standing and progress toward the next rank.
+
 ## 0.3.69
 
 - Restored the game’s creature difficulty colors on enemy tooltip level lines.

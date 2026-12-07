@@ -485,13 +485,22 @@ end
 
 function views.xp()
     local m = Q.modules.xp
-    button("Pause / resume XP session", function()
-        if m.session and Q.Enabled("xp") then m.session:Toggle() end
-    end)
-    button("Reset XP session", function() m:Reset() end)
-    options("xp", { { "rate", "XP per hour" }, { "eta", "Time to next level" }, { "kills", "Kills to next level" },
-        { "sources", "Quest / kill XP totals" }, { "rested", "Rested XP indicator" } })
     local c = Q.Config("xp")
+    choice("Bar mode", c.mode, { { "xp", "Experience" }, { "reputation", "Reputation" } }, function(value)
+        c.mode = value
+        m:Apply(Q.Enabled("xp"))
+        render()
+    end)
+    if c.mode == "reputation" then
+        label("Shows your most recent reputation gain or your watched faction.")
+    else
+        button("Pause / resume XP session", function()
+            if m.session and Q.Enabled("xp") then m.session:Toggle() end
+        end)
+        button("Reset XP session", function() m:Reset() end)
+        options("xp", { { "rate", "XP per hour" }, { "eta", "Time to next level" }, { "kills", "Kills to next level" },
+            { "sources", "Quest / kill XP totals" }, { "rested", "Rested XP indicator" } })
+    end
     local sample = add(CreateFrame("Frame", nil, content), 5)
     sample:SetSize(432, 25)
     local ink = sample:CreateTexture(nil, "ARTWORK")
@@ -507,9 +516,11 @@ function views.xp()
     end
     local function apply() preview() m:Apply(Q.Enabled("xp")) end
     choice("Bar texture", c.texture, textures, function(value) c.texture = value apply() end)
-    swatch("Rested XP color", c, { "restR", "restG", "restB" }, { .46, .63, .85 }, apply)
-    slider("Rested XP opacity", c.restAlpha or .48, 0, 1, .01, function(value) c.restAlpha = value apply() end)
-    gradient("XP fill", c, "bar", { "barR", "barG", "barB", "barEndR", "barEndG", "barEndB" },
+    if c.mode ~= "reputation" then
+        swatch("Rested XP color", c, { "restR", "restG", "restB" }, { .46, .63, .85 }, apply)
+        slider("Rested XP opacity", c.restAlpha or .48, 0, 1, .01, function(value) c.restAlpha = value apply() end)
+    end
+    gradient("Bar fill", c, "bar", { "barR", "barG", "barB", "barEndR", "barEndG", "barEndB" },
         { .26, .56, .88 }, { .55, .32, .9 }, apply)
     preview()
     style("xp")

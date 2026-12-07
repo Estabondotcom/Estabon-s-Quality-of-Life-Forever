@@ -1,9 +1,71 @@
 local _, Q = ...
 local X = { minHeight = 10, maxHeight = 40 }
-Q.Register("xp", "Experience bar", { width = 440, height = 31, rate = true, eta = true, kills = true, sources = true, rested = true,
+Q.Register("xp", "Experience bar", { width = 440, height = 31, mode = "xp", rate = true, eta = true, kills = true, sources = true, rested = true,
     barR = .26, barG = .56, barB = .88, texture = "Interface\\TARGETINGFRAME\\UI-StatusBar" }, X)
 
+local standings = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+
+local function factionData(name, reaction, low, high, current)
+    if name and reaction then
+        return { name = name, reaction = reaction, currentReactionThreshold = low,
+            nextReactionThreshold = high, currentStanding = current }
+    end
+end
+
+local function reputation()
+    local api = C_Reputation
+    local recent = Q.character.lastReputationFaction
+    if recent then
+        local count = api and api.GetNumFactions or GetNumFactions
+        for index = 1, count and count() or 0 do
+            local faction
+            if api and api.GetFactionDataByIndex then
+                faction = api.GetFactionDataByIndex(index)
+            elseif GetFactionInfo then
+                local name, _, reaction, low, high, current, _, _, header, hasRep = GetFactionInfo(index)
+                if not header or hasRep then faction = factionData(name, reaction, low, high, current) end
+            end
+            if faction and faction.name == recent and (not faction.isHeader or faction.isHeaderWithRep) then
+                return faction
+            end
+        end
+    end
+    if api and api.GetWatchedFactionData then return api.GetWatchedFactionData() end
+    if GetWatchedFactionInfo then return factionData(GetWatchedFactionInfo()) end
+end
+
+local function refreshReputation(self)
+    self.frame:SetShown(Q.Enabled("xp"))
+    self.detail:SetText("")
+    if not Q.Enabled("xp") then return end
+    local faction = reputation()
+    if not faction then
+        self.bar:SetMinMaxValues(0, 1)
+        self.bar:SetValue(0)
+        self.title:SetText("Gain reputation or watch a faction")
+        return
+    end
+    local rank = faction.reaction or 0
+    local standing = _G["FACTION_STANDING_LABEL" .. rank] or standings[rank] or ""
+    if faction.reaction then
+        local pronoun = UnitSex and UnitSex("player")
+        local localized = GetText and pronoun and GetText("FACTION_STANDING_LABEL" .. rank, pronoun)
+        if localized and localized ~= "" then standing = localized end
+    end
+    local low = faction.currentReactionThreshold or 0
+    local required = (faction.nextReactionThreshold or low) - low
+    local progress = math.max(0, math.min(required, (faction.currentStanding or low) - low))
+    local capped = rank >= 8 or required <= 0
+    self.bar:SetMinMaxValues(0, capped and 1 or required)
+    self.bar:SetValue(capped and 1 or progress)
+    local value = capped and "Max rank" or ("%d / %d"):format(progress, required)
+    self.title:SetText(("%s • %s • %s"):format(faction.name, standing, value))
+end
+
 local function refresh(self)
+    local isRep = Q.Config("xp").mode == "reputation"
+    self.rest:SetShown(not isRep)
+    if isRep then refreshReputation(self) return end
     local max = UnitXPMax("player")
     local enabled = Q.Enabled("xp") and max > 0
         and not (IsXPUserDisabled and IsXPUserDisabled())
@@ -33,7 +95,7 @@ end
 function X:Reset(stat)
     if not self.session then return end
     local resetRate = not stat or stat == "rate"
-    local resume = Q.Enabled("xp") and not self.session.started
+    local resume = Q.Enabled("xp") and Q.Config("xp").mode ~= "reputation" and not self.session.started
     if resetRate then
         self.session:Reset()
         self.gained = 0
@@ -68,7 +130,7 @@ function X:Apply(enabled)
     if not self.frame then
         self.frame = Q.Panel("xp", 440, 31, -65)
         self.frame:SetScript("OnMouseUp", function(_, button)
-            if button == "RightButton" then resetMenu(self) end
+            if button == "RightButton" and Q.Config("xp").mode ~= "reputation" then resetMenu(self) end
         end)
         self.rest = CreateFrame("StatusBar", nil, self.frame)
         self.rest:SetAllPoints()
@@ -81,6 +143,14 @@ function X:Apply(enabled)
         self.session = Q.Session()
         self:Reset()
         self.frame:SetScript("OnEvent", function(_, event, message, reward)
+            if Q.Config("xp").mode == "reputation" then
+                if event == "CHAT_MSG_COMBAT_FACTION_CHANGE" and type(message) == "string" then
+                    local faction = Q.Match("FACTION_STANDING_INCREASED", message)
+                    if faction then Q.character.lastReputationFaction = faction end
+                end
+                refresh(self)
+                return
+            end
             if self.session.started then
                 if event == "PLAYER_XP_UPDATE" and (not message or message == "player") then
                     local level, xp = UnitLevel("player"), UnitXP("player")
@@ -106,7 +176,9 @@ function X:Apply(enabled)
     end
     self.frame:UnregisterAllEvents()
     if self.clock then self.clock:Cancel() self.clock = nil end
-    if enabled then
+    local cfg = Q.Config("xp")
+    local isRep = cfg.mode == "reputation"
+    if enabled and not isRep then
         if self.disabledRunning then self.session:Toggle() self.disabledRunning = nil end
         self.level, self.xp, self.max = UnitLevel("player"), UnitXP("player"), UnitXPMax("player")
         Q.Listen(self.frame, "PLAYER_XP_UPDATE", "CHAT_MSG_COMBAT_XP_GAIN", "QUEST_TURNED_IN", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "DISABLE_XP_GAIN", "ENABLE_XP_GAIN")
@@ -115,7 +187,9 @@ function X:Apply(enabled)
         self.session:Toggle()
         self.disabledRunning = true
     end
-    local cfg = Q.Config("xp")
+    if enabled and isRep then
+        Q.Listen(self.frame, "UPDATE_FACTION", "CHAT_MSG_COMBAT_FACTION_CHANGE", "PLAYER_ENTERING_WORLD")
+    end
     cfg.height = math.max(self.minHeight, math.min(self.maxHeight, tonumber(cfg.height) or self.defaults.height))
     Q.Style(self.frame, "xp", 440, 31, -65)
     self.frame:EnableMouse(true)
