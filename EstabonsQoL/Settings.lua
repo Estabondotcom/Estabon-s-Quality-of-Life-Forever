@@ -47,6 +47,7 @@ local function check(text, value, action)
     caption:SetText(text)
     field:SetScript("OnClick", function(self) action(self:GetChecked() and true or false) end)
     y = y + 31
+    return field
 end
 
 local function edit(text, value, action, min, max)
@@ -434,6 +435,72 @@ function views.general()
         render()
     end)
     button("Reset both sessions", function() Q.modules.loot:Reset() Q.modules.xp:Reset() end)
+end
+
+local quickSelection, quickReview, quickConflicts = {}, nil, nil
+function views.quicksettings()
+    local preset = Q.QuickSettings
+    local groups = preset:Groups()
+    section("WoW Forever New Character Settings")
+    label("Check the values you want to apply.")
+    label(preset:BindingScope() .. " - Some game settings apply account-wide.")
+    local function selectAll(value)
+        for _, group in ipairs(groups) do
+            for index = 2, #group do
+                local item = group[index]
+                quickSelection[item.label] = value and preset:Status(item) ~= "Unavailable"
+            end
+        end
+        quickReview, quickConflicts = nil, nil
+        render()
+    end
+    add(Q.Button(content, "Select All", 118, function() selectAll(true) end), 5)
+    add(Q.Button(content, "Clear All", 118, function() selectAll(false) end), 130)
+    y = y + 32
+    if quickConflicts then
+        label("These keyboard bindings will be replaced:")
+        for _, conflict in ipairs(quickConflicts) do label(conflict) end
+    end
+    button(quickReview and "Confirm & Reload" or "Save & Reload", function()
+        local changed, details, review = preset:Apply(groups, quickSelection, quickReview)
+        if changed == false then
+            quickReview, quickConflicts = review, details
+            render()
+            return
+        end
+        quickReview, quickConflicts = nil, nil
+        if not changed then Q.Notify(details) return end
+        if #details > 0 then
+            Q.Notify("Could not apply: " .. table.concat(details, ", ") .. ". Review the tab before reloading.")
+            render()
+        elseif changed > 0 then
+            ReloadUI()
+        else
+            Q.Notify("No selected settings need changing.")
+            render()
+        end
+    end)
+    for _, group in ipairs(groups) do
+        section(group[1])
+        for index = 2, #group do
+            local item = group[index]
+            local status = preset:Status(item)
+            local height = y
+            local control = check(item.label .. " - " .. item.value, quickSelection[item.label] and status ~= "Unavailable", function(value)
+                quickSelection[item.label] = value
+                if quickReview then
+                    quickReview, quickConflicts = nil, nil
+                    render()
+                end
+            end)
+            if status ~= "Ready" then
+                local caption = add(Q.Text(content), 348, y - height - 5)
+                caption:SetText(status)
+                caption:SetTextColor(unpack(Q.Theme.muted))
+            end
+            control:SetEnabled(status ~= "Unavailable")
+        end
+    end
 end
 
 function views.loot()
@@ -928,6 +995,7 @@ local helpTopics = {
 }
 
 function views.help()
+    label("Run /eqol debug after a blocked action to see WoW’s report.")
     for _, topic in ipairs(helpTopics) do
         local heading = add(Q.Text(content, "GameFontNormalLarge"), 5)
         heading:SetText(topic[1])
@@ -965,7 +1033,7 @@ render = function()
             render()
         end)
     else
-        title:SetText(selected == "general" and "General" or selected == "help" and "Help" or Q.modules[selected].label)
+        title:SetText(navigation[selected]:GetText())
         views[selected]()
     end
     content:SetHeight(math.max(1, y + 10))
@@ -1014,7 +1082,7 @@ function Q.OpenSettings(first)
         content = CreateFrame("Frame", nil, scroll)
         content:SetSize(455, 1)
         scroll:SetScrollChild(content)
-        local tabs = { { key = "general", label = "General" } }
+        local tabs = { { key = "general", label = "General" }, { key = "quicksettings", label = "Quick Settings" } }
         for _, module in ipairs(Q.order) do tabs[#tabs + 1] = module end
         tabs[#tabs + 1] = { key = "help", label = "Help" }
         for index, item in ipairs(tabs) do
@@ -1043,6 +1111,7 @@ SLASH_FOREVERQOL1 = "/eqol"
 SLASH_FOREVERQOL2 = "/fqol"
 SlashCmdList.FOREVERQOL = function(message)
     local command = strtrim(message or ""):lower()
-    if command == "containers debug" then Q.modules.containers:ShowDebug()
+    if command == "debug" then Q.ShowBlockedActions()
+    elseif command == "containers debug" then Q.modules.containers:ShowDebug()
     else Q.OpenSettings() end
 end

@@ -9,7 +9,7 @@ for line in io.lines(folder .. "EstabonsQoL.toc") do
         print("Parsed " .. line)
     end
 end
-assert(#files == 14)
+assert(#files == 15)
 local frames = {}
 local methods = {
     SetScript = function(self, key, fn) self.scripts[key] = fn end,
@@ -192,6 +192,15 @@ local function click(text, last)
     assert(found, text)
     found.scripts.OnClick(found)
 end
+local quickPageStart = #frames + 1
+click("Quick Settings")
+local quickPageText = {}
+for i = quickPageStart, #frames do
+    local text = frames[i].text
+    if text then quickPageText[text] = true end
+end
+assert(quickPageText["WoW Forever New Character Settings"] and quickPageText["Auto Loot - On"]
+    and quickPageText["Select All"] and quickPageText["Save & Reload"])
 click("Loot scroll and tracker")
 click("Experience bar")
 click("✓ Default · Aa 123", true)
@@ -1352,13 +1361,13 @@ bags[1], bags[2] = { itemID = 1, stackCount = 2 }, { itemID = 1, stackCount = 3 
 bags[3], bags[4] = { itemID = 2, stackCount = 1 }, { itemID = 3, stackCount = 2 }
 local panelStart = #frames + 1
 bagButton.scripts.OnClick(bagButton)
-local panel, sortMenu
+local panel, sortButtons = nil, {}
 for i = panelStart, #frames do
     local widget = frames[i]
     if widget.scripts.OnShow and widget.scripts.OnEvent then panel = widget end
-    if widget.menuGenerator then sortMenu = widget end
+    if widget.scripts.OnClick then sortButtons[widget.text] = widget end
 end
-assert(panel and panel:IsShown() and sortMenu)
+assert(panel and panel:IsShown())
 panel.scripts.OnShow(panel)
 local function firstItem()
     for i = panelStart, #frames do
@@ -1366,16 +1375,37 @@ local function firstItem()
         if type(widget.text) == "string" and widget.text:find(" ×", 1, true) then return widget.text end
     end
 end
-local actions = {}
-sortMenu.menuGenerator(sortMenu, { CreateRadio = function(_, _, _, action) actions[#actions + 1] = action end })
 assert(firstItem():find("Metal", 1, true))
-actions[1]()
+sortButtons.Rarity.scripts.OnClick(sortButtons.Rarity)
 assert(firstItem():find("Gem", 1, true))
-actions[2]()
+sortButtons.Quantity.scripts.OnClick(sortButtons.Quantity)
 assert(firstItem():find("Cloth ×5", 1, true))
+sortButtons["Vendor value"].scripts.OnClick(sortButtons["Vendor value"])
+assert(firstItem():find("Metal", 1, true))
+sortButtons.Quantity.scripts.OnClick(sortButtons.Quantity)
 bags[2] = nil
 panel.scripts.OnEvent(panel, "BAG_UPDATE_DELAYED")
 assert(firstItem():find("Cloth ×2", 1, true))
+do
+    local oldBagIndex, oldSlots, oldInfo = Enum.BagIndex, C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo
+    Enum.BagIndex = { ReagentBag = 5 }
+    local extraBags = {
+        [2] = { itemID = 1, stackCount = 4 },
+        [4] = { itemID = 1, stackCount = 5 },
+        [5] = { itemID = 1, stackCount = 6 },
+        [6] = { itemID = 1, stackCount = 100 },
+    }
+    C_Container.GetContainerNumSlots = function(bag) return extraBags[bag] and 1 or oldSlots(bag) end
+    C_Container.GetContainerItemInfo = function(bag, slot) return extraBags[bag] or oldInfo(bag, slot) end
+    panel.scripts.OnEvent(panel, "BAG_UPDATE_DELAYED")
+    assert(firstItem():find("Cloth ×17", 1, true))
+    local totalFound = false
+    for i = panelStart, #frames do
+        if frames[i].text == "Vendor total  " .. Q.FormatMoney(155) then totalFound = true break end
+    end
+    assert(totalFound)
+    Enum.BagIndex, C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo = oldBagIndex, oldSlots, oldInfo
+end
 print("Bag Summary groups stacks, sorts by vendor value, rarity or quantity, and refreshes when bags change.")
 
 local macroItems = {
@@ -1549,3 +1579,50 @@ Q.Config("xp").mode = "xp"
 experience:Apply(true)
 assert(experience.clock and experience.rest:IsShown())
 print("Reputation mode follows gains, shows rank-relative progress at max player level, and resumes XP mode.")
+
+do
+    local quick = Q.QuickSettings
+    local cvars = { autoLootDefault = "0", deselectOnClick = "1", softTargetInteract = "0",
+        cameraDistanceMaxZoomFactor = "2.000000", nameplateThreatDisplay = "mock bitset" }
+    local writes, saved, risks = 0, 0, { true, false, true }
+    C_CVar = {
+        GetCVar = function(key) return cvars[key] end,
+        SetCVar = function(key, value) writes = writes + 1 cvars[key] = value return true end,
+        GetCVarBitfield = function(_, index) return risks[index] end,
+        SetCVarBitfield = function(_, index, value) writes = writes + 1 risks[index] = value return true end,
+    }
+    Enum.SoftTargetEnableFlags = { None = 0, Gamepad = 1, Kbm = 2, Any = 3 }
+    Enum.NamePlateThreatDisplay = { Progressive = 2, Flash = 1, HealthBarColor = 3 }
+    local keys = { A = "TURNLEFT", D = "TURNRIGHT", B = "OPENALLBAGS", PAD1 = "OTHER" }
+    GetBindingAction = function(key) return keys[key] or "" end
+    SetBinding = function(key, value) writes = writes + 1 keys[key] = value return true end
+    GetCurrentBindingSet = function() return 2 end
+    SaveBindings = function(scope) assert(scope == 2) saved = saved + 1 end
+    local groups = quick:Groups()
+    local selected = { ["Auto Loot"] = true, ["Sticky Targeting"] = true, ["A/D Movement"] = true,
+        ["Enable Interact Key"] = true, ["Aggro Display"] = true, ["Max Camera Distance"] = true }
+    local changed, conflicts, approval = quick:Apply(groups, selected)
+    assert(changed == false and #conflicts == 2 and writes == 0)
+    changed = quick:Apply(groups, selected, approval)
+    assert(changed == 5 and writes == 5 and saved == 1 and cvars.autoLootDefault == "1")
+    assert(cvars.softTargetInteract == "2" and keys.PAD1 == "OTHER" and risks[1] and risks[2] and risks[3])
+    assert(cvars.cameraDistanceMaxZoomFactor == "2.000000" and cvars.deselectOnClick == "1")
+    assert(keys.A == "STRAFELEFT" and keys.D == "STRAFERIGHT")
+    assert(quick:Apply(groups, selected) == 0 and writes == 5 and saved == 1)
+    cvars.softTargetInteract = "1"
+    assert(quick:Apply(groups, { ["Enable Interact Key"] = true }) == 1 and cvars.softTargetInteract == "3")
+    print("Quick Settings applies only selected values, confirms key conflicts, preserves gamepad bindings and is idempotent.")
+end
+
+do
+    send("ADDON_ACTION_BLOCKED", "EstabonsQoL", "SetBinding()")
+    send("ADDON_ACTION_FORBIDDEN", "OtherAddon", "SendMail()")
+    local lines, oldPrint = {}, print
+    print = function(line) lines[#lines + 1] = line end
+    SlashCmdList.FOREVERQOL("debug")
+    print = oldPrint
+    local report = table.concat(lines, "\n")
+    assert(report:find("ADDON_ACTION_BLOCKED | EstabonsQoL | SetBinding()", 1, true))
+    assert(report:find("ADDON_ACTION_FORBIDDEN | OtherAddon | SendMail()", 1, true))
+    assert(#lines <= 16)
+end

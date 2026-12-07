@@ -102,6 +102,34 @@ function Q.Listen(frame, ...)
     end
 end
 
+local blockedActions = {}
+local function printableEventValue(value)
+    if issecretvalue and issecretvalue(value) then return "(hidden by WoW)" end
+    return type(value) == "string" and value ~= "" and value or "(unknown)"
+end
+
+local blockedEvents = CreateFrame("Frame")
+Q.Listen(blockedEvents, "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN")
+blockedEvents:SetScript("OnEvent", function(_, event, addon, action)
+    if #blockedActions == 15 then table.remove(blockedActions, 1) end
+    blockedActions[#blockedActions + 1] = {
+        at = GetTime(), event = event,
+        addon = printableEventValue(addon), action = printableEventValue(action),
+    }
+end)
+
+function Q.ShowBlockedActions()
+    Q.Notify("Blocked action log")
+    if #blockedActions == 0 then
+        print("No addon blocks recorded since login or reload.")
+        return
+    end
+    local now = GetTime()
+    for _, entry in ipairs(blockedActions) do
+        print(("%.1fs ago | %s | %s | %s"):format(now - entry.at, entry.event, entry.addon, entry.action))
+    end
+end
+
 function Q.Text(parent, template)
     return parent:CreateFontString(nil, "ARTWORK", template or "GameFontHighlight")
 end
@@ -244,10 +272,15 @@ function Q.ItemInfo(item)
     if reader then return reader(item) end
 end
 
-function Q.BagItems(visitor)
+function Q.BagItems(visitor, allEquipped)
     if not C_Container then return end
-    for bag = 0, NUM_BAG_SLOTS or 4 do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+    local lastBag = NUM_BAG_SLOTS or 4
+    if allEquipped then
+        local reagentBag = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+        lastBag = math.max(lastBag, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, reagentBag or 0)
+    end
+    for bag = 0, lastBag do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and visitor(info, bag, slot) then return true end
         end

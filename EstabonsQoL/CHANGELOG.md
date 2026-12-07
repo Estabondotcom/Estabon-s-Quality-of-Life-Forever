@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.71
+
+- Bag Summary uses direct sort buttons to avoid blocked actions when changing sort order.
+
+- Added /eqol debug to show recent blocked and forbidden addon actions reported by WoW.
+
+- Bag Summary counts the contents of every equipped bag, including the reagent bag and specialty bags.
+
+- Added a Quick Settings checklist for the WoW Forever new-character preset, with keyboard binding conflict review before Save & Reload.
+
 ## 0.3.70
 
 - Restored class and reaction colors on unit tooltip names and difficulty colors on level lines.

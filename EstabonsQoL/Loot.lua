@@ -445,7 +445,8 @@ function bagSummary:Refresh()
         else
             item.value, pending = nil, true
         end
-    end)
+    end, true)
+    for key, button in pairs(self.sortButtons) do button:SetActive(cfg.sort == key) end
     local field = cfg.sort == "rarity" and "quality" or cfg.sort == "quantity" and "count" or "value"
     table.sort(entries, function(a, b)
         local first, second = a[field] or -1, b[field] or -1
@@ -479,21 +480,19 @@ function bagSummary:Build()
     self.total:SetPoint("TOPLEFT", 12, -47)
     self.total:SetPoint("TOPRIGHT", -12, -47)
     self.total:SetJustifyH("LEFT")
-    local sort = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-    sort:SetPoint("TOPLEFT", 10, -77)
-    sort:SetWidth(190)
-    sort:SetupMenu(function(_, root)
-        for _, option in ipairs(bagSorts) do
-            local key, label = option[1], option[2]
-            root:CreateRadio("Sort by " .. label, function()
-                return Q.Config("loot").bagSummaryAppearance.sort == key
-            end, function()
-                Q.Config("loot").bagSummaryAppearance.sort = key
-                self.scroll:SetVerticalScroll(0)
-                self:Refresh()
-            end)
-        end
-    end)
+    self.sortButtons = {}
+    local previous
+    for _, option in ipairs(bagSorts) do
+        local key, caption = option[1], option[2]
+        local button = Q.Button(frame, caption, key == "value" and 86 or 70, function()
+            Q.Config("loot").bagSummaryAppearance.sort = key
+            self.scroll:SetVerticalScroll(0)
+            self:Refresh()
+        end)
+        if previous then button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+        else button:SetPoint("TOPLEFT", 10, -77) end
+        self.sortButtons[key], previous = button, button
+    end
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     self.scroll = scroll
     scroll:SetPoint("TOPLEFT", 9, -108)
