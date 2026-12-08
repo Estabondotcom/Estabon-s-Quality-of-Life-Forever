@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.72
+
+- Added a full-bags sound that follows the fishing splash channel and plays on each inventory-full error. Toggle it or preview it with Test Play under Loot scroll and tracker.
+
 ## 0.3.71
 
 - Bag Summary uses direct sort buttons to avoid blocked actions when changing sort order.

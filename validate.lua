@@ -1626,3 +1626,28 @@ do
     assert(report:find("ADDON_ACTION_FORBIDDEN | OtherAddon | SendMail()", 1, true))
     assert(#lines <= 16)
 end
+
+do
+    ERR_INV_FULL, LE_GAME_ERR_INV_FULL = "Inventory is full.", 1234
+    local calls = {}
+    PlaySoundFile = function(path, channel)
+        assert(path:find("BagsFull.ogg", 1, true))
+        calls[#calls + 1] = channel
+    end
+    local fishing = Q.modules.fishing
+    Q.Config("fishing").sound = "SFX"
+    fishing.active, fishing.sound = true, "Dialog"
+    send("UI_ERROR_MESSAGE", LE_GAME_ERR_INV_FULL, ERR_INV_FULL)
+    send("UI_ERROR_MESSAGE", LE_GAME_ERR_INV_FULL, ERR_INV_FULL)
+    send("UI_ERROR_MESSAGE", 99, "Another error")
+    assert(#calls == 2 and calls[1] == "Dialog" and calls[2] == "Dialog")
+    fishing.active = false
+    send("UI_ERROR_MESSAGE", 99, ERR_INV_FULL)
+    assert(#calls == 3 and calls[3] == "SFX")
+    Q.Config("loot").bagsFullSound = false
+    send("UI_ERROR_MESSAGE", LE_GAME_ERR_INV_FULL, ERR_INV_FULL)
+    assert(#calls == 3)
+    click("Loot scroll and tracker")
+    click("Test Play", true)
+    assert(#calls == 4 and calls[4] == "SFX")
+end

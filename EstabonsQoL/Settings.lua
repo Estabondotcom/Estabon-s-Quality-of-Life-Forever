@@ -542,6 +542,11 @@ function views.loot()
     slider("Divider opacity", c.dividerOpacity, 0, 1, .05, divider("dividerOpacity"))
     swatch("Divider color", c, { "dividerR", "dividerG", "dividerB" }, { .40, .50, .62 }, function() tracker:ApplyDivider() end)
     style("loot", c, 205, "Session ")
+    section("Bag Alerts")
+    check("Play a sound when WoW reports full bags", c.bagsFullSound, function(value)
+        c.bagsFullSound = value
+    end)
+    add(Q.Button(content, "Test Play", 87, function() tracker:PlayBagsFullSound() end), 345, 29)
     section("Bag Summary")
     check("Show Summary button on bags", c.bagSummaryButton, function(value)
         c.bagSummaryButton = value

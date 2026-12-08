@@ -1,8 +1,25 @@
 local _, Q = ...
 local L = {}
 local bagSummary = { buttons = {} }
-Q.Register("loot", "Loot scroll and tracker", { width = 375, height = 315, feedHeight = 130, duration = 4, direction = "UP", feed = true, tracker = true, spacing = 24, animation = true, dividerGap = 4, dividerThickness = 1, dividerOpacity = .65, bagSummaryButton = true,
+Q.Register("loot", "Loot scroll and tracker", { width = 375, height = 315, feedHeight = 130, duration = 4, direction = "UP", feed = true, tracker = true, spacing = 24, animation = true, dividerGap = 4, dividerThickness = 1, dividerOpacity = .65, bagSummaryButton = true, bagsFullSound = true,
     bagSummaryAppearance = { width = 420, height = 360, bgAlpha = .96, sort = "value" } }, L)
+function L:PlayBagsFullSound()
+    if not PlaySoundFile then return end
+    local fishing = Q.modules.fishing
+    local channel = fishing.active and fishing.sound or Q.Config("fishing").sound
+    PlaySoundFile(Q.media .. "BagsFull.ogg", channel)
+end
+
+local bagWarnings = CreateFrame("Frame")
+Q.Listen(bagWarnings, "UI_ERROR_MESSAGE")
+bagWarnings:SetScript("OnEvent", function(_, _, errorType, message)
+    if not Q.character or not Q.Config("loot").bagsFullSound then return end
+    local fullType = LE_GAME_ERR_INV_FULL or (Enum and Enum.GameError and Enum.GameError.InvFull)
+    local matchesType = fullType and (not issecretvalue or not issecretvalue(errorType)) and errorType == fullType
+    local matchesMessage = ERR_INV_FULL and (not issecretvalue or not issecretvalue(message)) and message == ERR_INV_FULL
+    if matchesType or matchesMessage then L:PlayBagsFullSound() end
+end)
+
 local sharedAppearance = { "width", "opacity", "font", "fontSize", "red", "green", "blue",
     "bgAlpha", "bgR", "bgG", "bgB", "bgGradient", "bgDirection", "bgEndR", "bgEndG", "bgEndB" }
 
