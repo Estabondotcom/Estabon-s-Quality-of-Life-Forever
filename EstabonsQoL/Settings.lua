@@ -804,6 +804,20 @@ function views.macros()
                 if current then PickupMacro(current) end
             end)
             add(Q.Text(content), 49, -9):SetText(kind)
+            add(Q.Button(content, "Refresh", 78, function()
+                if macros:RefreshPreset(kind, true) then refreshIcon() end
+            end), 250, -5)
+            local confirmIndex
+            add(Q.Button(content, "Delete", 96, function(self)
+                local current = macros:PresetIndex(kind)
+                if not current then render() return end
+                if confirmIndex ~= current then
+                    confirmIndex = current
+                    self:SetText("Confirm delete")
+                elseif macros:DeletePreset(kind, current) then
+                    render()
+                end
+            end), 334, -5)
             y = y + 39
         else
             button("Create " .. kind, function()

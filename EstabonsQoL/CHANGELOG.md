@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.73
+
+- Improved automatic preset updates when bags or item data change. Added per-macro Refresh and Delete buttons.
+
 ## 0.3.72
 
 - Added a full-bags sound that follows the fishing splash channel and plays on each inventory-full error. Toggle it or preview it with Test Play under Loot scroll and tracker.

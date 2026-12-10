@@ -1436,6 +1436,31 @@ assert(presets[waterIndex].body:find("item:505", 1, true))
 bags[1], bags[2] = nil, nil
 macros:Refresh()
 assert(presets[foodIndex].body == "#showtooltip" and presets[waterIndex].body == "#showtooltip")
+presets[foodIndex].body = presets[foodIndex].body .. "\r\n"
+bags[1] = { itemID = 501 }
+macros:Refresh()
+assert(presets[foodIndex].body:find("item:501", 1, true))
+Q.Config("macros").refresh = false
+bags[1] = { itemID = 502 }
+macros:Refresh()
+assert(presets[foodIndex].body:find("item:501", 1, true))
+local macroPageStart = #frames + 1
+click("Macro Maker")
+local refreshButton, deleteButton
+for i = macroPageStart, #frames do
+    local widget = frames[i]
+    if widget.text == "Refresh" and not refreshButton then refreshButton = widget end
+    if widget.text == "Delete" and not deleteButton then deleteButton = widget end
+end
+assert(refreshButton and deleteButton)
+refreshButton.scripts.OnClick(refreshButton)
+assert(presets[foodIndex].body:find("item:502", 1, true))
+DeleteMacro = function(index) table.remove(presets, index) end
+deleteButton.scripts.OnClick(deleteButton)
+assert(deleteButton.text == "Confirm delete" and Q.character.macros["Best Food"])
+deleteButton.scripts.OnClick(deleteButton)
+assert(not Q.character.macros["Best Food"] and GetMacroIndexByName("EQL Best Food") == 0)
+Q.Config("macros").refresh = true
 print("Food and water presets update in place and skip stat food.")
 
 local mail = Q.modules.mail

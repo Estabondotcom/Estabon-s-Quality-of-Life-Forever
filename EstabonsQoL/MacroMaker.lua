@@ -2,9 +2,10 @@ local _, Q = ...
 local M = {}
 Q.Register("macros", "Macro Maker", { refresh = true }, M)
 
-local function recovery(id)
-    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return end
-    local data = C_TooltipInfo.GetItemByID(id)
+local function recovery(id, bag, slot)
+    local api = C_TooltipInfo
+    local data = api and ((api.GetItemByID and api.GetItemByID(id))
+        or (api.GetBagItem and api.GetBagItem(bag, slot)))
     if not data or not data.lines then return end
     local health, mana, stats = 0, 0, false
     for _, line in ipairs(data.lines) do
@@ -18,23 +19,24 @@ local function recovery(id)
             mana = math.max(mana, m and tonumber((m:gsub(",", ""))) or 0)
         end
     end
-    if stats then return end
+    if stats then return 0, 0 end
     return health, mana
 end
 
 local function best()
-    local food, water, hp, mp = nil, nil, 0, 0
-    Q.BagItems(function(info)
+    local food, water, hp, mp, pending = nil, nil, 0, 0, false
+    Q.BagItems(function(info, bag, slot)
         local id = info.itemID
         if not id then return end
         local _, _, _, _, required, _, _, _, _, _, _, class, subclass = Q.ItemInfo(id)
+        if not class then pending = true return end
         if class ~= 0 or subclass ~= 5 or (required or 0) > UnitLevel("player") then return end
-        if C_Item.IsUsableItem and not C_Item.IsUsableItem(id) then return end
-        local health, mana = recovery(id)
+        local health, mana = recovery(id, bag, slot)
+        if health == nil and mana == nil then pending = true end
         if health and health > hp then food, hp = id, health end
         if mana and mana > mp then water, mp = id, mana end
-    end)
-    return food, water
+    end, true)
+    return food, water, pending
 end
 
 local function bodyFor(kind)
@@ -42,24 +44,25 @@ local function bodyFor(kind)
         return "#showtooltip\n/use Healthstone"
     end
     if kind == "Bandage" or kind == "Healing Potion" or kind == "Mana Potion" then
-        local bestID, bestLevel, bestRequired = nil, -1, -1
+        local bestID, bestLevel, bestRequired, pending = nil, -1, -1, false
         Q.BagItems(function(info)
             if not info.itemID then return end
             local name, _, _, level, required, _, _, _, _, _, _, class = Q.ItemInfo(info.itemID)
+            if not name then pending = true return end
             level, required = level or 0, required or 0
             if class == 0 and name and name:lower():find(kind:lower(), 1, true) and required <= UnitLevel("player")
                 and (not C_Item.IsUsableItem or C_Item.IsUsableItem(info.itemID))
                 and (level > bestLevel or level == bestLevel and required > bestRequired) then
                 bestID, bestLevel, bestRequired = info.itemID, level, required
             end
-        end)
+        end, true)
         if bestID then return "#showtooltip\n/use item:" .. bestID end
-        return
+        return nil, pending
     end
-    local food, water = best()
+    local food, water, pending = best()
     if kind == "Best Food" then water = nil end
     if kind == "Best Water" then food = nil end
-    if not food and not water then return end
+    if not food and not water then return nil, pending end
     return "#showtooltip" .. (food and "\n/use [nocombat] item:" .. food or "")
         .. (water and water ~= food and "\n/use [nocombat] item:" .. water or "")
 end
@@ -68,12 +71,17 @@ local function macroName(kind, legacy)
     return (legacy and "FQ " or "EQL ") .. (kind == "Healing Potion" and "Heal Potion" or kind)
 end
 
+local function sameBody(first, second)
+    if type(first) ~= "string" or type(second) ~= "string" then return false end
+    return first:gsub("\r\n", "\n"):gsub("%s+$", "") == second:gsub("\r\n", "\n"):gsub("%s+$", "")
+end
+
 function M:PresetIndex(kind)
     local index = GetMacroIndexByName(macroName(kind))
     if index > 0 then return index end
     local managedBody = Q.character.macros and Q.character.macros[kind]
     index = GetMacroIndexByName(macroName(kind, true))
-    if index > 0 and managedBody and select(3, GetMacroInfo(index)) == managedBody then return index end
+    if index > 0 and sameBody(select(3, GetMacroInfo(index)), managedBody) then return index end
 end
 
 function M:Create(kind)
@@ -94,24 +102,57 @@ function M:Create(kind)
     else Q.Notify("could not create the macro. Check your character macro slots.") end
 end
 
-function M:Refresh()
-    if not Q.Enabled("macros") or InCombatLockdown() or not Q.Config("macros").refresh then return end
-    for kind, oldBody in pairs(Q.character.macros or {}) do
-        local index = GetMacroIndexByName(macroName(kind))
-        if index <= 0 or select(3, GetMacroInfo(index)) ~= oldBody then
-            index = GetMacroIndexByName(macroName(kind, true))
-        end
-        if index > 0 then
-            local _, _, current = GetMacroInfo(index)
-            if current == oldBody then
-                local body = bodyFor(kind) or "#showtooltip"
-                if body ~= oldBody then
-                    local ok, editIndex = pcall(EditMacro, index, nil, nil, body)
-                    if ok and editIndex then Q.character.macros[kind] = body end
-                end
-            end
+function M:RefreshPreset(kind, manual)
+    local saved = Q.character.macros
+    local previous = saved and saved[kind]
+    local index = self:PresetIndex(kind)
+    if not previous or not index then
+        if manual then Q.Notify("Only presets created by EQoL can be refreshed.") end
+        return
+    end
+    if InCombatLockdown() then
+        if manual then Q.Notify("Refresh this macro after combat.") end
+        return
+    end
+    local _, _, current = GetMacroInfo(index)
+    if not manual and not sameBody(current, previous) then return end
+    local body, pending = bodyFor(kind)
+    if not body and pending then
+        if manual then Q.Notify("Item data is still loading. Try refreshing again in a moment.") end
+        return
+    end
+    body = body or "#showtooltip"
+    if not sameBody(current, body) then
+        local ok, edited = pcall(EditMacro, index, nil, nil, body)
+        if not ok or not sameBody(select(3, GetMacroInfo(type(edited) == "number" and edited or index)), body) then
+            if manual then Q.Notify("WoW could not refresh that macro.") end
+            return
         end
     end
+    saved[kind] = body
+    return true
+end
+
+function M:Refresh()
+    if not Q.Enabled("macros") or InCombatLockdown() or not Q.Config("macros").refresh then return end
+    for kind in pairs(Q.character.macros or {}) do self:RefreshPreset(kind) end
+end
+
+function M:DeletePreset(kind, index)
+    if InCombatLockdown() then Q.Notify("Delete this macro after combat.") return end
+    local saved = Q.character.macros
+    if not saved or not saved[kind] or index ~= self:PresetIndex(kind) then
+        Q.Notify("Only presets created by EQoL can be deleted here.")
+        return
+    end
+    local name = GetMacroInfo(index)
+    local ok = pcall(DeleteMacro, index)
+    if not ok or not name or GetMacroIndexByName(name) > 0 then
+        Q.Notify("WoW could not delete that macro.")
+        return
+    end
+    saved[kind] = nil
+    return true
 end
 
 function M:Apply(enabled)
@@ -125,7 +166,7 @@ function M:Apply(enabled)
     end
     self.events:UnregisterAllEvents()
     if enabled then
-        Q.Listen(self.events, "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED")
+        Q.Listen(self.events, "BAG_UPDATE", "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED")
         self:Refresh()
     end
 end
