@@ -1519,10 +1519,15 @@ SendMail = function(name)
     sends[#sends + 1] = attachment.itemID
 end
 delayed = {}
-mail.recipient = altKey
 GetSendMailPrice = function() return 35 end
 GetMoney = function() return 1000 end
 mail:Apply(true)
+mail.recipientButton.scripts.OnClick(mail.recipientButton)
+assert(mail.recipientList:IsShown() and not mail.send:IsShown() and #mail.recipientRows == 1)
+local recipientRow = mail.recipientRows[1]
+assert(recipientRow:GetText() == "Banker Vault")
+recipientRow.scripts.OnClick(recipientRow)
+assert(mail.recipient == altKey and not mail.recipientList:IsShown() and mail.send:IsShown() and #sends == 0)
 assert(mail.stackRows[1].count.text == "×2" and mail.stackRows[2].count.text == "×3")
 local originalBagSix = bags[6]
 bags[6] = { itemID = 601, stackCount = 4 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.74
+
+- Replaced the Easy Mail recipient dropdown with an EQoL picker to avoid gamepad UI errors when selecting an alt.
+
 ## 0.3.73
 
 - Improved automatic preset updates when bags or item data change. Added per-macro Refresh and Delete buttons.

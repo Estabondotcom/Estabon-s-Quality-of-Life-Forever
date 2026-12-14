@@ -325,6 +325,38 @@ function M:PreviewItems(stacks)
     return total
 end
 
+function M:ShowRecipientPicker(open)
+    self.recipientList:SetShown(open)
+    self.status:SetShown(not open)
+    self.postage:SetShown(not open)
+    self.stackScroll:SetShown(not open)
+    self.send:SetShown(not open)
+    if not open then return end
+
+    local characters = self:Characters(true)
+    self.noRecipients:SetShown(#characters == 0)
+    for i, character in ipairs(characters) do
+        local button = self.recipientRows[i]
+        if not button then
+            button = Q.Button(self.recipientContent, "", 251, function(row)
+                self.recipient = row.recipientKey
+                self.stackScroll:SetVerticalScroll(0)
+                self:ShowRecipientPicker(false)
+                self:UpdateMailbox()
+            end)
+            button:SetPoint("TOPLEFT", 0, -(i - 1) * 28)
+            self.recipientRows[i] = button
+        end
+        button.recipientKey = character.key
+        button:SetText(character.name)
+        button:SetActive(character.key == self.recipient)
+        button:Show()
+    end
+    for i = #characters + 1, #self.recipientRows do self.recipientRows[i]:Hide() end
+    self.recipientContent:SetHeight(math.max(24, #characters * 28))
+    self.recipientList:SetVerticalScroll(0)
+end
+
 function M:UpdateMailbox()
     if not self.panel or not self.panel:IsShown() then return end
     local recipient = roster()[self.recipient]
@@ -334,7 +366,7 @@ function M:UpdateMailbox()
             self.postage:SetText("Current batch postage  " .. Q.FormatMoney(self.job.batchPostage))
         end
         self.send:SetEnabled(false)
-        self.dropdown:SetEnabled(false)
+        self.recipientButton:SetEnabled(false)
         return
     end
     if not verified(recipient) or not assigned(recipient) then recipient = nil end
@@ -346,7 +378,9 @@ function M:UpdateMailbox()
         or "Assign an alt in EQoL’s Easy Mail tab.")
     self.send:SetText(recipient and ("Send to " .. recipient.name) or "Send")
     self.send:SetEnabled(count > 0)
-    self.dropdown:SetEnabled(true)
+    self.recipientButton:SetEnabled(true)
+    self.recipientButton:SetText(self.recipientList:IsShown() and "Close recipient list"
+        or recipient and recipient.name or "Select a character")
 end
 
 function M:BuildMailbox()
@@ -359,20 +393,11 @@ function M:BuildMailbox()
     local title = Q.Text(panel, "GameFontHighlightLarge")
     title:SetPoint("TOPLEFT", 12, -10)
     title:SetText("Easy Mail")
-    local dropdown = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
-    self.dropdown = dropdown
-    dropdown:SetPoint("TOPLEFT", 10, -34)
-    dropdown:SetWidth(272)
-    dropdown:SetDefaultText("Select a character")
-    dropdown:SetupMenu(function(_, root)
-        for _, character in ipairs(self:Characters(true)) do
-            root:CreateRadio(character.name, function() return self.recipient == character.key end, function()
-                self.recipient = character.key
-                self.stackScroll:SetVerticalScroll(0)
-                self:UpdateMailbox()
-            end)
-        end
+    self.recipientButton = Q.Button(panel, "Select a character", 272, function()
+        self:ShowRecipientPicker(not self.recipientList:IsShown())
+        self:UpdateMailbox()
     end)
+    self.recipientButton:SetPoint("TOPLEFT", 10, -34)
     self.status = Q.Text(panel)
     self.status:SetPoint("TOPLEFT", 12, -63)
     self.status:SetPoint("TOPRIGHT", -12, -63)
@@ -389,6 +414,18 @@ function M:BuildMailbox()
     self.stackRows = {}
     self.send = Q.Button(panel, "Send", 272, function() self:Start() end)
     self.send:SetPoint("BOTTOMLEFT", 10, 9)
+    self.recipientList = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+    self.recipientList:SetPoint("TOPLEFT", 10, -63)
+    self.recipientList:SetPoint("BOTTOMRIGHT", -31, 12)
+    self.recipientContent = CreateFrame("Frame", nil, self.recipientList)
+    self.recipientContent:SetSize(251, 24)
+    self.recipientList:SetScrollChild(self.recipientContent)
+    self.recipientRows = {}
+    self.noRecipients = Q.Text(self.recipientContent)
+    self.noRecipients:SetPoint("TOPLEFT", 2, -4)
+    self.noRecipients:SetText("Assign an alt in EQoL’s Easy Mail tab.")
+    self.recipientList:Hide()
+    panel:SetScript("OnHide", function() self:ShowRecipientPicker(false) end)
     panel:SetScript("OnShow", function() self:UpdateMailbox() end)
 end
 
