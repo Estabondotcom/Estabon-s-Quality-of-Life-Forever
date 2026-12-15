@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.75
+
+- Replaced Blizzard dropdowns and the XP reset menu with EQoL-owned menus.
+
+- Added an option to show current and next levels inside the Experience bar.
+
 ## 0.3.74
 
 - Replaced the Easy Mail recipient dropdown with an EQoL picker to avoid gamepad UI errors when selecting an alt.

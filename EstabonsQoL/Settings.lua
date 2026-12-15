@@ -384,6 +384,12 @@ local function section(text)
     y = y + 10
 end
 
+local function dropdown(caption, width, x, offset, entries)
+    return add(Q.Button(content, caption, width, function(button)
+        Q.TogglePicker(button, width, entries)
+    end), x, offset)
+end
+
 local views = {}
 function views.general()
     for _, m in ipairs(Q.order) do
@@ -405,14 +411,11 @@ function views.general()
     for sharedName in pairs(ForeverQoLDB.sharedProfiles) do names[#names + 1] = sharedName end
     table.sort(names)
     if #names > 0 then
-        local dropdown = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 5)
-        dropdown:SetWidth(245)
-        dropdown:SetDefaultText("Load shared profile")
-        dropdown:SetupMenu(function(_, menu)
-            for _, sharedName in ipairs(names) do
-                menu:CreateButton(sharedName, function() Q.LoadSharedProfile(sharedName) render() end)
-            end
-        end)
+        local entries = {}
+        for _, sharedName in ipairs(names) do
+            entries[#entries + 1] = { label = sharedName, action = function() Q.LoadSharedProfile(sharedName) render() end }
+        end
+        dropdown("Load shared profile", 245, 5, 0, entries)
         y = y + 32
     end
     label("Save the current settings for any character to load.")
@@ -512,21 +515,19 @@ function views.loot()
         return function(v) c[key] = v Q.modules.loot:Apply(Q.Enabled("loot")) end
     end
     add(Q.Text(content), 5, -6):SetText("Minimum loot rarity")
-    local dropdown = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 190, 2)
-    dropdown:SetWidth(195)
     local tracker = Q.modules.loot
-    tracker:MinimumQuality()
+    local current = tracker:MinimumQuality()
+    local entries, control = {}, nil
     local names = { "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-    dropdown:SetupMenu(function(_, root)
-        for index, fallback in ipairs(names) do
-            local id = index - 1
-            local name = _G["ITEM_QUALITY" .. id .. "_DESC"] or fallback
-            local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[id]
-            if color and color.hex then name = color.hex .. name .. "|r" end
-            root:CreateRadio(name, function() return tracker:MinimumQuality() == id end,
-                function() c.minQuality = id end)
-        end
-    end)
+    for index, fallback in ipairs(names) do
+        local id = index - 1
+        local name = _G["ITEM_QUALITY" .. id .. "_DESC"] or fallback
+        local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[id]
+        if color and color.hex then name = color.hex .. name .. "|r" end
+        entries[index] = { label = name, selected = function() return tracker:MinimumQuality() == id end,
+            action = function() c.minQuality = id control:SetText(name) end }
+    end
+    control = dropdown(entries[current + 1].label, 195, 190, 2, entries)
     y = y + 32
     slider("Display seconds", c.duration, 1, 60, 1, set("duration"))
     slider("Line spacing", c.spacing, 0, 40, 1, set("spacing"))
@@ -571,7 +572,7 @@ function views.xp()
         end)
         button("Reset XP session", function() m:Reset() end)
         options("xp", { { "rate", "XP per hour" }, { "eta", "Time to next level" }, { "kills", "Kills to next level" },
-            { "sources", "Quest / kill XP totals" }, { "rested", "Rested XP indicator" } })
+            { "sources", "Quest / kill XP totals" }, { "rested", "Rested XP indicator" }, { "showLevels", "Show levels inside the bar" } })
     end
     local sample = add(CreateFrame("Frame", nil, content), 5)
     sample:SetSize(432, 25)
@@ -837,17 +838,17 @@ function views.mail()
         name:SetJustifyH("LEFT")
         name:SetWordWrap(false)
         name:SetText(character.name)
-        local control = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 207)
-        control:SetWidth(225)
-        control:SetDefaultText("No assignments")
-        control:SetupMenu(function(_, root)
-            for _, role in ipairs(mail.roles) do
-                local key, caption = role[1], role[2]
-                root:CreateCheckbox(caption, function() return character.roles[key] == true end, function()
+        local entries, control = {}, nil
+        for _, role in ipairs(mail.roles) do
+            local key, caption = role[1], role[2]
+            entries[#entries + 1] = { label = caption, keepOpen = true,
+                selected = function() return character.roles[key] == true end,
+                action = function()
                     mail:ToggleRole(character, key)
-                end)
-            end
-        end)
+                    control:SetText(mail:RoleLabel(character))
+                end }
+        end
+        control = dropdown(mail:RoleLabel(character), 225, 207, 0, entries)
         y = y + 32
     end
     label("Bank sends raw fish, materials, and unbound green-or-better gear.")
@@ -904,16 +905,13 @@ function views.radial()
     local wheels = engine:GetRadialsByName()
     if #wheels > 0 then
         add(Q.Text(content), 5, -6):SetText("Wheel to edit")
-        local dropdown = add(CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate"), 180)
-        dropdown:SetWidth(245)
-        dropdown:SetupMenu(function(_, menu)
-            for _, wheel in ipairs(wheels) do
-                menu:CreateRadio(engine:GetRadial(wheel).name, function() return id == wheel end, function()
-                    activeRadial = wheel
-                    C_Timer.After(0, render)
-                end)
-            end
-        end)
+        local entries = {}
+        for _, wheel in ipairs(wheels) do
+            entries[#entries + 1] = { label = engine:GetRadial(wheel).name,
+                selected = function() return id == wheel end,
+                action = function() activeRadial = wheel render() end }
+        end
+        dropdown(engine:GetRadial(id).name, 245, 180, 0, entries)
         y = y + 32
     end
     wheelNameForm("New Wheel", "New wheel", function(value)

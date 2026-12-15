@@ -589,16 +589,16 @@ local first = #frames + 1
 lootStyle.rarities, lootStyle.minQuality = { [2] = true, [5] = true }, 0
 click("Loot scroll and tracker")
 assert(not lootStyle.rarities and lootStyle.minQuality == 2)
-local rarityOptions = {}
-local root = { CreateRadio = function(_, label, selected, choose)
-    rarityOptions[#rarityOptions + 1] = { label = label, selected = selected, choose = choose }
-end }
+local rarityControl
 for i = first, #frames do
-    local f = frames[i]
-    if f.menuGenerator then f.menuGenerator(f, root) end
+    local widget = frames[i]
+    if widget.text == "Uncommon" and widget.scripts.OnClick then rarityControl = widget break end
 end
-assert(#rarityOptions == 6 and rarityOptions[1].label == "Poor" and rarityOptions[6].label == "Legendary")
-assert(rarityOptions[3].selected())
+assert(rarityControl)
+rarityControl.scripts.OnClick(rarityControl)
+local rarityOptions = rarityControl.eqolPicker.rows
+assert(#rarityOptions == 6 and rarityOptions[1].text == "Poor" and rarityOptions[6].text == "Legendary")
+assert(rarityOptions[3].entry.selected())
 local gapBox, opacityBox
 for i = first, #frames do
     local f = frames[i]
@@ -622,8 +622,8 @@ local beforeFeed = loot.feedEntries[#loot.feedEntries]
 local rarityItem = "|cffffffff|Hitem:286|h[Common item]|h|r"
 send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
 assert(loot.feedEntries[#loot.feedEntries] == beforeFeed and loot.items[rarityItem] == 1)
-rarityOptions[2].choose()
-assert(rarityOptions[2].selected())
+rarityOptions[2].scripts.OnClick(rarityOptions[2])
+assert(rarityOptions[2].entry.selected() and rarityControl.text == "Common")
 send("CHAT_MSG_LOOT", "You receive loot: " .. rarityItem .. "x1.")
 assert(loot.feedEntries[#loot.feedEntries] ~= beforeFeed and loot.items[rarityItem] == 2)
 print("Help, bounded slider input, and minimum rarity dropdown, migration and filtering passed.")
@@ -733,17 +733,14 @@ assert(loot.feedRows[3] == currentRow)
 assert(loot.feedRows[1].motion.width == loot.feedRows[1].money.width)
 print("Loot entries are centered and burst pickups slide in at separate times in acquisition order.")
 local experience = Q.modules.xp
-local menuOptions
-MenuUtil = { CreateContextMenu = function(owner, generate)
-    assert(owner == experience.frame)
-    menuOptions = {}
-    generate(owner, { CreateTitle = noop, CreateDivider = noop, CreateButton = function(_, label, action)
-        menuOptions[label] = action
-    end })
-end }
+local menuOptions = {}
 experience.frame.scripts.OnMouseUp(experience.frame, "LeftButton")
-assert(not menuOptions)
+assert(not experience.frame.eqolPicker)
 experience.frame.scripts.OnMouseUp(experience.frame, "RightButton")
+assert(experience.frame.eqolPicker:IsShown())
+for _, row in ipairs(experience.frame.eqolPicker.rows) do
+    menuOptions[row:GetText()] = function() row.scripts.OnClick(row) end
+end
 experience.gained, experience.killXP, experience.sampleXP, experience.samples, experience.questXP = 100, 50, 25, { 25 }, 60
 local started = experience.session.started
 menuOptions["Reset kills"]()
@@ -1608,6 +1605,27 @@ UnitXPMax = oldXPMax
 Q.Config("xp").mode = "xp"
 experience:Apply(true)
 assert(experience.clock and experience.rest:IsShown())
+do
+    local config = Q.Config("xp")
+    local oldLevel = UnitLevel
+    assert(not experience.currentLevel:IsShown() and not experience.nextLevel:IsShown())
+    config.showLevels = true
+    experience:Apply(true)
+    assert(experience.currentLevel:IsShown() and experience.nextLevel:IsShown())
+    assert(experience.currentLevel.text == tostring(UnitLevel("player")))
+    assert(experience.nextLevel.text == tostring(UnitLevel("player") + 1))
+    assert(experience.currentLevel.points[1][4] > 0 and experience.nextLevel.points[1][4] < 0)
+    UnitLevel = function() return oldLevel() + 1 end
+    send("PLAYER_LEVEL_UP")
+    assert(experience.currentLevel.text == tostring(UnitLevel("player")))
+    assert(experience.nextLevel.text == tostring(UnitLevel("player") + 1))
+    config.mode = "reputation"
+    experience:Apply(true)
+    assert(not experience.currentLevel:IsShown() and not experience.nextLevel:IsShown())
+    UnitLevel = oldLevel
+    config.mode, config.showLevels = "xp", false
+    experience:Apply(true)
+end
 print("Reputation mode follows gains, shows rank-relative progress at max player level, and resumes XP mode.")
 
 do

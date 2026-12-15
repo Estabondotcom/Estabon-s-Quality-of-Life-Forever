@@ -177,6 +177,76 @@ function Q.Button(parent, title, width, callback)
     return button
 end
 
+local openPicker
+function Q.TogglePicker(anchor, width, entries)
+    local picker = anchor.eqolPicker
+    if openPicker then
+        local alreadyOpen = openPicker == picker and picker:IsShown()
+        openPicker:Hide()
+        openPicker = nil
+        if alreadyOpen then return end
+    end
+    if not picker then
+        picker = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        anchor.eqolPicker = picker
+        anchor:HookScript("OnHide", function() picker:Hide() end)
+        picker:SetFrameStrata("TOOLTIP")
+        picker:SetClampedToScreen(true)
+        picker:EnableMouse(true)
+        Q.Surface(picker)
+        local scroll = CreateFrame("ScrollFrame", nil, picker, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 4, -4)
+        scroll:SetPoint("BOTTOMRIGHT", -25, 4)
+        picker.scroll = scroll
+        picker.content = CreateFrame("Frame", nil, scroll)
+        scroll:SetScrollChild(picker.content)
+        picker.rows = {}
+        picker:SetScript("OnEvent", function()
+            if not picker:IsMouseOver() and not anchor:IsMouseOver() then picker:Hide() end
+        end)
+        picker:SetScript("OnHide", function()
+            picker:UnregisterAllEvents()
+            if openPicker == picker then openPicker = nil end
+        end)
+    end
+    local height = math.min(#entries, 7) * 27 + 8
+    picker:SetSize(width, height)
+    picker:ClearAllPoints()
+    local bottom = anchor:GetBottom()
+    if bottom and bottom < height then
+        picker:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 3)
+    else
+        picker:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -3)
+    end
+    picker.content:SetSize(width - 29, math.max(1, #entries * 27))
+    for index, entry in ipairs(entries) do
+        local row = picker.rows[index]
+        if not row then
+            row = Q.Button(picker.content, "", width - 29, function(button)
+                local choice = button.entry
+                if not choice.keepOpen then picker:Hide() end
+                choice.action()
+                if choice.keepOpen then
+                    for _, item in ipairs(picker.rows) do
+                        if item:IsShown() and item.entry.selected then item:SetActive(item.entry.selected()) end
+                    end
+                end
+            end)
+            row:SetPoint("TOPLEFT", 0, -(index - 1) * 27)
+            picker.rows[index] = row
+        end
+        row.entry = entry
+        row:SetText(entry.label)
+        row:SetActive(entry.selected and entry.selected())
+        row:Show()
+    end
+    for index = #entries + 1, #picker.rows do picker.rows[index]:Hide() end
+    picker.scroll:SetVerticalScroll(0)
+    openPicker = picker
+    Q.Listen(picker, "GLOBAL_MOUSE_DOWN")
+    picker:Show()
+end
+
 function Q.Panel(key, width, height, y)
     local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     frame:SetSize(width, height)

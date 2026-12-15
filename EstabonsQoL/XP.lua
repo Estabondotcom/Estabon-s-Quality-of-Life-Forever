@@ -1,6 +1,6 @@
 local _, Q = ...
 local X = { minHeight = 10, maxHeight = 40 }
-Q.Register("xp", "Experience bar", { width = 440, height = 31, mode = "xp", rate = true, eta = true, kills = true, sources = true, rested = true,
+Q.Register("xp", "Experience bar", { width = 440, height = 31, mode = "xp", showLevels = false, rate = true, eta = true, kills = true, sources = true, rested = true,
     barR = .26, barG = .56, barB = .88, texture = "Interface\\TARGETINGFRAME\\UI-StatusBar" }, X)
 
 local standings = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
@@ -63,7 +63,11 @@ local function refreshReputation(self)
 end
 
 local function refresh(self)
-    local isRep = Q.Config("xp").mode == "reputation"
+    local cfg = Q.Config("xp")
+    local isRep = cfg.mode == "reputation"
+    local showLevels = not isRep and cfg.showLevels
+    self.currentLevel:SetShown(showLevels)
+    self.nextLevel:SetShown(showLevels)
     self.rest:SetShown(not isRep)
     if isRep then refreshReputation(self) return end
     local max = UnitXPMax("player")
@@ -72,7 +76,12 @@ local function refresh(self)
         and not (IsPlayerAtEffectiveMaxLevel and IsPlayerAtEffectiveMaxLevel())
     self.frame:SetShown(enabled)
     if not enabled then return end
-    local xp, cfg = UnitXP("player"), Q.Config("xp")
+    local xp = UnitXP("player")
+    if showLevels then
+        local level = UnitLevel("player")
+        self.currentLevel:SetText(tostring(level))
+        self.nextLevel:SetText(tostring(level + 1))
+    end
     local rest = cfg.rested and (GetXPExhaustion() or 0) or 0
     self.bar:SetMinMaxValues(0, max)
     self.bar:SetValue(xp)
@@ -114,15 +123,12 @@ function X:Reset(stat)
 end
 
 local function resetMenu(self)
-    if not MenuUtil or not MenuUtil.CreateContextMenu then return end
-    MenuUtil.CreateContextMenu(self.frame, function(_, menu)
-        menu:CreateTitle("Reset XP statistics")
-        menu:CreateButton("Reset XP per hour", function() self:Reset("rate") end)
-        menu:CreateButton("Reset kills", function() self:Reset("kills") end)
-        menu:CreateButton("Reset quests", function() self:Reset("quests") end)
-        menu:CreateDivider()
-        menu:CreateButton("Reset all", function() self:Reset() end)
-    end)
+    Q.TogglePicker(self.frame, 190, {
+        { label = "Reset XP per hour", action = function() self:Reset("rate") end },
+        { label = "Reset kills", action = function() self:Reset("kills") end },
+        { label = "Reset quests", action = function() self:Reset("quests") end },
+        { label = "Reset all", action = function() self:Reset() end },
+    })
 end
 
 function X:Apply(enabled)
@@ -139,6 +145,9 @@ function X:Apply(enabled)
         self.bar:SetFrameLevel(self.rest:GetFrameLevel() + 1)
         self.title, self.detail = Q.Text(self.bar), Q.Text(self.bar)
         self.title:SetPoint("CENTER")
+        self.currentLevel, self.nextLevel = Q.Text(self.bar), Q.Text(self.bar)
+        self.currentLevel:SetPoint("LEFT", self.bar, "LEFT", 5, 0)
+        self.nextLevel:SetPoint("RIGHT", self.bar, "RIGHT", -5, 0)
         self.detail:SetPoint("TOP", self.bar, "BOTTOM", 0, -5)
         self.session = Q.Session()
         self:Reset()
@@ -217,5 +226,20 @@ function X:Apply(enabled)
     self.rest:SetStatusBarColor(cfg.restR or .46, cfg.restG or .63, cfg.restB or .85, cfg.restAlpha or .48)
     Q.Font(self.title, cfg)
     Q.Font(self.detail, cfg)
+    local levelStyle = {
+        font = cfg.font, fontSize = math.min(cfg.fontSize or 13, cfg.height, 16),
+        red = cfg.red, green = cfg.green, blue = cfg.blue,
+    }
+    Q.Font(self.currentLevel, levelStyle)
+    Q.Font(self.nextLevel, levelStyle)
+    local showLevels = not isRep and cfg.showLevels
+    self.title:ClearAllPoints()
+    self.title:SetWordWrap(not showLevels)
+    if showLevels then
+        self.title:SetPoint("LEFT", self.bar, "LEFT", 32, 0)
+        self.title:SetPoint("RIGHT", self.bar, "RIGHT", -32, 0)
+    else
+        self.title:SetPoint("CENTER")
+    end
     refresh(self)
 end
