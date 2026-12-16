@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.76
+
+- Reduced Easy Mail interaction with Blizzard’s recipient field and mailbox focus handling in Gamepad UI.
+
 ## 0.3.75
 
 - Replaced Blizzard dropdowns and the XP reset menu with EQoL-owned menus.

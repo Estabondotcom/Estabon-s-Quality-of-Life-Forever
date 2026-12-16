@@ -1512,7 +1512,9 @@ end
 SendMailNameEditBox = frame()
 SendMailNameEditBox:SetText("")
 SendMail = function(name)
-    assert(name == "Banker Vault" and SendMailNameEditBox:GetText() == name and attachment)
+    assert(name == "Banker Vault" and attachment)
+    local expectedField = InputUtil and InputUtil.IsGamepadUIEnabled() and "" or name
+    assert(SendMailNameEditBox:GetText() == expectedField)
     sends[#sends + 1] = attachment.itemID
 end
 delayed = {}
@@ -1545,6 +1547,8 @@ assert(mail:EstimatePostage(3) == 90 and mail.postage.text:find("Estimated posta
 mail:Start()
 assert(mail.postage.text:find("Current batch postage", 1, true) and mail:EstimatePostage(3) == 105)
 assert(#sends == 1 and mail.job.inFlight == 1)
+local mailInputUtil = InputUtil
+InputUtil = nil
 for batch = 1, 3 do
     attachment = nil
     SendMailNameEditBox:SetText("")
@@ -1556,6 +1560,7 @@ for batch = 1, 3 do
         nextBatch.callback()
     end
 end
+InputUtil = mailInputUtil
 assert(#sends == 3 and sends[1] == 601 and sends[2] == 602 and sends[3] == 603 and not mail.job)
 assert(bags[4].isBound and bags[5] and bags[6] and bags[7].isBound and bags[8])
 print("Easy Mail enforces role limits, filters Bank mail, and waits for each batch acknowledgment.")

@@ -247,7 +247,10 @@ function M:SendBatch(job)
         self:Finish(("Easy Mail sent %d stacks to %s. No remaining stacks could be attached."):format(job.sent, recipient.name))
         return
     end
-    if SendMailNameEditBox then SendMailNameEditBox:SetText(recipient.name) end
+    -- SendMail already takes the recipient. In Gamepad UI, avoid firing the native
+    -- recipient box's autocomplete handlers from addon code.
+    local gamepadUI = InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
+    if not gamepadUI and SendMailNameEditBox then SendMailNameEditBox:SetText(recipient.name) end
     local price = GetSendMailPrice and GetSendMailPrice()
     if price then self.postageByStackCount[attached] = price end
     if price and GetMoney() < price then
@@ -425,8 +428,18 @@ function M:BuildMailbox()
     self.noRecipients:SetPoint("TOPLEFT", 2, -4)
     self.noRecipients:SetText("Assign an alt in EQoL’s Easy Mail tab.")
     self.recipientList:Hide()
-    panel:SetScript("OnHide", function() self:ShowRecipientPicker(false) end)
-    panel:SetScript("OnShow", function() self:UpdateMailbox() end)
+    panel:SetScript("OnHide", function()
+        -- MailFrame is releasing its gamepad focus during this hide.
+        C_Timer.After(0, function()
+            if not panel:IsVisible() and self.recipientList:IsShown() then
+                self:ShowRecipientPicker(false)
+            end
+        end)
+    end)
+    panel:SetScript("OnShow", function()
+        if self.recipientList:IsShown() then self:ShowRecipientPicker(false) end
+        self:UpdateMailbox()
+    end)
 end
 
 function M:Apply(enabled)
